@@ -600,6 +600,12 @@ const server = http.createServer((req, res) => {
   } else if (u.pathname.startsWith('/finder')) {
     const stripped = u.pathname.replace(/^\/finder/, '') || '/';
     proxyPath(req, res, 8765, stripped + u.search);
+  } else if (u.pathname.startsWith('/api/search') || u.pathname.startsWith('/api/best') || u.pathname.startsWith('/api/browse')) {
+    // Proxy finder GET API calls through hub
+    proxyPath(req, res, 8765, u.pathname + u.search);
+  } else if (u.pathname === '/api/torrent' && req.method === 'POST') {
+    // Proxy POST /api/torrent to cinema (send-to-cinema from finder)
+    proxyPath(req, res, 5555, u.pathname + u.search);
   } else {
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     res.end('Not found. Use / for the hub, /cinema or /finder to proxy.');
