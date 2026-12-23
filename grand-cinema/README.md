@@ -131,3 +131,24 @@ One link. One running app. Entire household watching whatever they want, wheneve
 No subscriptions. No seeding. No ugly UI. No limits.
 
 **Welcome to 2025 streaming.** 🚀🎬
+---
+
+### 🎭 **Subtitles — sidecar + OpenSubtitles**
+
+- Sidecar files supported: `.srt`, `.vtt`, `.ass`, `.ssa`, `.sub`, `.idx`, `.sup` — listed per torrent/library item.
+- OpenSubtitles API v3 integration: search by filename/release (`/api/subtitles/search`), download online (`/api/subtitles/download`, `/api/subtitles/download-online`).
+- Credentials (`subtitleUsername` / `subtitleApiKey`) persisted in `state.json`, configurable via `/api/settings` or `OPSUB_USER` / `OPSUB_KEY` env.
+- Auto-select English on play; prefetch all subtitle tracks; shift/reset controls in the player bar; overlay hidden when quiet.
+
+---
+
+### 🤖 **Agent / OpenClaw controllability**
+
+Every major operation is an HTTP endpoint — an agent can drive the suite without a UI:
+- `POST /api/torrent` / `POST /api/torrent/file` — add a magnet or `.torrent`
+- `GET /api/torrents` / `GET /api/torrent/:hash` — list & status
+- `GET /api/torrent/:hash/stream/:index` — stream a file
+- `GET /api/subtitles/search` / `GET /api/subtitles/download` — subtitle search/download
+- `POST /api/settings` — set download limit + subtitle credentials
+
+An agent can search a title → take the best magnet → add it to Cinema → stream the best file → fetch subtitles → hand back a stream URL. All via HTTP, no human in the loop.
