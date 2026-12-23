@@ -1,0 +1,21 @@
+{
+  "name": "grand-cinema",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "Epic Video Streamer with WebTorrent",
+  "dependencies": {
+    "express": "^5.2.1",
+    "multer": "^2.0.2",
+    "pump": "^3.0.3",
+    "trash": "^10.1.1",
+    "webtorrent": "^2.8.5"
+  }
+}

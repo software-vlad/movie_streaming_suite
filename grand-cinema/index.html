@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grand Cinema</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: system-ui, -apple-system, sans-serif; background: #111; color: #eee; min-height: 100vh; overflow-x: hidden; }
+
+        header { background: #0a0a0a; border-bottom: 1px solid #333; padding: 16px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+        .logo { font-size: 24px; font-weight: 900; color: #ff0000; letter-spacing: 2px; }
+        h1 { font-size: 14px; color: #999; font-weight: 400; }
+
+        .nav-bar { background: #0a0a0a; border-bottom: 1px solid #333; padding: 10px 24px; display: flex; gap: 8px; flex-wrap: wrap; }
+        .nav-btn { padding: 8px 16px; background: #1a1a1a; border: 1px solid #444; color: #eee; border-radius: 6px; cursor: pointer; font-size: 14px; text-decoration: none; }
+        .nav-btn:hover { border-color: #ff0000; }
+        .nav-btn.active { background: #ff0000; color: #fff; border-color: #ff0000; }
+
+        .container { max-width: 1600px; margin: 24px auto; padding: 0 24px; display: grid; grid-template-columns: 1fr 420px; gap: 24px; }
+        @media (max-width: 1100px) { .container { grid-template-columns: 1fr; } }
+
+        .card { background: #161616; border: 1px solid #333; border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+        .card-title { font-size: 13px; font-weight: 700; color: #aaa; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
+
+        input[type="text"], input[type="number"], input[type="search"], select {
+            padding: 10px 14px; background: #0a0a0a; border: 1px solid #444; color: #eee; border-radius: 6px; font-size: 15px; font-family: inherit;
+        }
+        input:focus, select:focus { outline: none; border-color: #ff0000; }
+
+        .btn { padding: 10px 20px; background: #ff0000; border: none; color: #fff; border-radius: 6px; cursor: pointer; font-weight: 700; font-size: 14px; }
+        .btn:hover { background: #cc0000; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-ghost { background: transparent; border: 1px solid #444; color: #eee; }
+        .btn-ghost:hover { border-color: #ff0000; }
+        .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+        .scroll-list { display: flex; flex-direction: column; gap: 8px; max-height: 600px; overflow-y: auto; }
+        .torrent-item, .lib-item, .file-row { background: #0a0a0a; border: 1px solid #333; border-radius: 6px; padding: 12px; margin-bottom: 6px; }
+        .torrent-item:hover, .lib-item:hover { border-color: #ff0000; }
+        .file-row:hover { background: #1a1a1a; }
+
+        .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+        .flex-1 { flex: 1; min-width: 120px; }
+
+        .empty { text-align: center; color: #666; padding: 32px 16px; }
+        .empty-icon { font-size: 32px; margin-bottom: 8px; opacity: 0.5; }
+
+        #status { margin-top: 12px; padding: 10px 14px; border-radius: 6px; font-size: 13px; }
+        .status-success { background: rgba(0,128,0,0.2); border: 1px solid rgba(0,128,0,0.4); color: #8f8; }
+        .status-error { background: rgba(128,0,0,0.2); border: 1px solid rgba(128,0,0,0.4); color: #f88; }
+        .status-info { background: rgba(0,100,255,0.2); border: 1px solid rgba(0,100,255,0.4); color: #8cf; }
+
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 10000; justify-content: center; align-items: center; }
+        .modal.active { display: flex; }
+        .modal-box { background: #000; border: 1px solid #333; border-radius: 12px; width: 92vw; max-width: 1500px; height: 88vh; max-height: 88vh; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+
+        .modal-header { padding: 14px 18px; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center; background: #0a0a0a; }
+        .modal-title { font-weight: 700; font-size: 16px; color: #eee; }
+        .btn-close { background: transparent; border: none; color: #888; font-size: 20px; cursor: pointer; }
+        .btn-close:hover { color: #ff0000; }
+
+        .video-area { flex: 1; position: relative; background: #000; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        .video-area video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+
+        /* ===== SUBTITLE BAR — literal dedicated space below the video ===== */
+        .sub-area {
+            position: absolute; left: 0; right: 0; bottom: 0;
+            padding: 20px 24px; box-sizing: border-box;
+            background: linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.85) 40%, #000 100%);
+            text-align: center; z-index: 50; pointer-events: none;
+            display: none;
+        }
+        .sub-area.visible { display: block; }
+        .sub-text {
+            color: #fff; font-size: 24px; font-weight: 800; line-height: 1.5;
+            white-space: pre-wrap; text-shadow: 0 2px 8px rgba(0,0,0,0.9);
+            max-width: 90vw; margin: 0 auto;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+
+        /* ===== SUBTITLE STATUS INDICATOR — big red banner top-left ===== */
+        .sub-status {
+            position: absolute; top: 20px; left: 20px; z-index: 55;
+            background: rgba(0,0,0,0.7); border: 2px solid #ff0000; border-radius: 8px;
+            padding: 10px 16px; color: #ff0000; font-weight: 800; font-size: 13px;
+            display: none; pointer-events: none;
+        }
+        .sub-status.visible { display: block; }
+
+        /* Player bar */
+        .player-bar {
+            position: absolute; left: 0; right: 0; bottom: 0; z-index: 40;
+            padding: 12px 18px;
+            background: linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.7) 50%, #000 100%);
+            display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+        }
+        .player-btn { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #fff; border-radius: 6px; padding: 6px 10px; font-size: 12px; cursor: pointer; font-family: inherit; }
+        .player-btn:hover { border-color: #ff0000; background: rgba(255,0,0,0.2); }
+        .player-sep { width: 1px; height: 14px; background: rgba(255,255,255,0.15); margin: 0 6px; }
+        .time { font-family: monospace; font-size: 12px; color: #aaa; min-width: 36px; }
+        .progress-wrap { flex: 1; height: 4px; background: rgba(255,255,255,0.15); border-radius: 2px; cursor: pointer; position: relative; margin: 0 8px; }
+        .progress-bar { height: 100%; background: #ff0000; border-radius: 2px; width: 0%; }
+
+        .sub-track-wrap { display: flex; align-items: center; gap: 6px; margin-left: 10px; }
+        .sub-track-wrap label { font-size: 12px; color: #aaa; font-weight: 600; white-space: nowrap; }
+        .sub-track-wrap select { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #fff; border-radius: 6px; padding: 4px 10px; font-size: 12px; cursor: pointer; min-width: 130px; }
+
+        .sub-controls-wrap { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+        .sub-label { font-size: 11px; color: #888; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+        .sub-select { background: rgba(255,255,255,0.1); border: 1px solid #444; color: #eee; border-radius: 6px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+
+        /* Subtitle search panel */
+        .sub-panel { position: fixed; inset: 0; z-index: 20000; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); display: none; justify-content: center; align-items: center; padding: 24px; }
+        .sub-panel.active { display: flex; }
+        .sub-panel-box { background: #161616; border: 1px solid #333; border-radius: 12px; width: 100%; max-width: 600px; padding: 24px; max-height: 80vh; overflow-y: auto; }
+        .sub-panel-title { font-size: 15px; font-weight: 700; margin-bottom: 16px; color: #eee; }
+        .sub-panel-close { position: absolute; top: 12px; right: 16px; background: none; border: none; color: #888; font-size: 20px; cursor: pointer; }
+        .sub-panel-close:hover { color: #ff0000; }
+        .sub-result { background: #0a0a0a; border: 1px solid #333; border-radius: 6px; padding: 10px; margin: 8px 0; }
+        .sub-result-meta { color: #888; font-size: 12px; font-family: monospace; margin-bottom: 6px; }
+        .sub-result button { background: #ff0000; border: none; color: #fff; border-radius: 4px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; margin-right: 6px; }
+        .sub-result button:hover { background: #cc0000; }
+
+        /* Library / downloads */
+        .lib-name { font-weight: 600; color: #eee; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .lib-meta { font-size: 11px; color: #666; margin-top: 2px; }
+        .torrent-name { font-weight: 600; color: #eee; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 6px; }
+        .torrent-stats { display: flex; gap: 10px; align-items: center; font-size: 12px; color: #888; margin-bottom: 8px; flex-wrap: wrap; }
+        .torrent-actions { display: flex; gap: 6px; margin-bottom: 6px; }
+
+        .file-cb { width: 16px; height: 16px; cursor: pointer; accent-color: #ff0000; flex-shrink: 0; }
+        .file-info { flex: 1; min-width: 0; }
+        .file-name { font-size: 12px; color: #eee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .file-size { font-size: 11px; color: #666; margin-top: 2px; }
+        .file-btns { display: flex; gap: 4px; flex-shrink: 0; }
+        .badge { font-size: 10px; padding: 2px 8px; border-radius: 12px; white-space: nowrap; flex-shrink: 0; font-weight: 700; }
+        .badge-ready { background: rgba(0,128,0,0.2); color: #8f8; border: 1px solid rgba(0,128,0,0.3); }
+        .badge-dl { background: rgba(255,165,0,0.15); color: #ffa500; border: 1px solid rgba(255,165,0,0.3); }
+        .badge-paused { background: rgba(128,128,128,0.15); color: #aaa; border: 1px solid rgba(128,128,128,0.3); }
+
+        .upload-zone { border: 2px dashed #444; border-radius: 8px; padding: 16px; text-align: center; margin-top: 12px; cursor: pointer; }
+        .upload-zone:hover { border-color: #ff0000; background: rgba(255,0,0,0.05); }
+
+        .speed-row { display: flex; gap: 8px; align-items: center; padding: 10px 14px; background: #0a0a0a; border: 1px solid #333; border-radius: 6px; margin-top: 12px; flex-wrap: wrap; }
+        .speed-label { font-size: 12px; color: #888; white-space: nowrap; }
+        .speed-val { font-size: 12px; color: #ff0000; font-weight: 700; margin-left: 4px; }
+
+        .info-panel { background: #161616; border: 1px solid #333; border-radius: 8px; padding: 14px; margin-bottom: 16px; }
+        .info-panel h3 { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #aaa; margin-bottom: 10px; }
+        .info-url { background: #0a0a0a; padding: 8px 12px; border-radius: 6px; font-family: monospace; font-size: 12px; word-break: break-all; color: #eee; margin: 4px 0; }
+
+        /* DEBUG BANNER */
+        .debug-banner {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 99999;
+            background: #ff0000; color: #fff; font-family: monospace; font-size: 11px;
+            padding: 6px 12px; display: none; text-align: left;
+        }
+        .debug-banner.visible { display: block; }
+        .debug-line { margin: 2px 0; }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<!-- Debug banner -->
+<div class="debug-banner" id="debugBanner">
+    <div class="debug-line" id="dbg-trackCount">tracks: --</div>
+    <div class="debug-line" id="dbg-currentIndex">index: --</div>
+    <div class="debug-line" id="dbg-cueCount">cues: --</div>
+    <div class="debug-line" id="dbg-currentTime">time: --</div>
+    <div class="debug-line" id="dbg-barDisplay">bar: --</div>
+    <div class="debug-line" id="dbg-barText">barText: --</div>
+    <div class="debug-line" id="dbg-raf">raf: --</div>
+</div>
+
+<header>
+    <div class="logo">🎬 GRAND CINEMA</div>
+    <h1>Torrents • Local Library • Subtitles</h1>
+</header>
+
+<nav class="nav-bar">
+    <a href="/" class="nav-btn">🏠 Home</a>
+    <a href="/" class="nav-btn active">🎬 Cinema</a>
+    <a href="/finder/" class="nav-btn">🔍 Finder</a>
+</nav>
+
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+    <button class="btn btn-ghost" onclick="toggleInfo()" id="infoToggleBtn">ℹ️ Network Info</button>
+    <button class="btn btn-ghost" onclick="document.getElementById('torrentFile').click()">📁 Drop .torrent File</button>
+</div>
+
+<div id="infoPanel" class="info-panel hidden">
+    <h3>🌐 Network Access</h3>
+    <div class="info-url"><strong>Network:</strong> <span id="networkUrl">…</span></div>
+    <div class="info-url"><strong>Local:</strong> http://localhost:5555</div>
+</div>
+
+<div class="container">
+    <div class="left-col">
+        <div class="card">
+            <div class="card-title"><span>🔗 Add Torrent (Magnet Link)</span></div>
+            <div class="row">
+                <input type="text" id="magnetInput" placeholder="Paste magnet link here…" class="flex-1">
+                <button class="btn" id="addBtn" onclick="addTorrent()">➕ Add</button>
+            </div>
+            <div class="speed-row">
+                <span class="speed-label">Max download:</span>
+                <input type="number" id="speedInput" style="width: 80px;" placeholder="No limit" min="1">
+                <span class="speed-label">KB/s</span>
+                <button class="btn btn-ghost btn-sm" onclick="setSpeedLimit()">Set</button>
+                <span class="speed-val" id="speedVal"></span>
+            </div>
+            <div class="upload-zone" id="uploadZone">
+                <p style="color:#888;margin-bottom:8px;">📁 Or drop a .torrent file here</p>
+                <input type="file" id="torrentFile" accept=".torrent" style="display:none" onchange="uploadTorrent(event)">
+                <button class="btn btn-ghost" onclick="document.getElementById('torrentFile').click()">📁 Select .torrent File</button>
+            </div>
+            <div id="status"></div>
+        </div>
+
+        <div class="card" style="flex:1;">
+            <div class="card-title"><span>📚 Local Library <span id="libCount" style="color:#888;font-weight:400;font-size:11px;"></span></span></div>
+            <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+                <input type="search" id="libSearch" placeholder="🔍 Search library…" style="flex:1;min-width:150px;" oninput="renderLibrary()">
+                <select id="libSort" onchange="renderLibrary()" style="flex:0 0 auto;">
+                    <option value="date-desc">Newest first</option>
+                    <option value="date-asc">Oldest first</option>
+                    <option value="name-asc">Name A→Z</option>
+                    <option value="name-desc">Name Z→A</option>
+                    <option value="size-desc">Largest first</option>
+                </select>
+            </div>
+            <div class="scroll-list" id="libraryList"></div>
+        </div>
+    </div>
+
+    <div class="right-col">
+        <div class="card">
+            <div class="card-title"><span>⬇️ Active Downloads</span></div>
+            <div class="scroll-list" id="torrentList"></div>
+        </div>
+    </div>
+</div>
+
+<!-- File selection modal -->
+<div id="fileModal" class="modal">
+    <div class="modal-box">
+        <div class="modal-header"><div class="modal-title">📁 Select Files</div><button class="btn-close" onclick="closeFileModal()">✕</button></div>
+        <div style="display:flex;gap:8px;margin-bottom:12px;padding:12px 18px;border-bottom:1px solid #333;">
+            <button class="btn btn-sm btn-ghost" onclick="selAll()">All</button>
+            <button class="btn btn-sm btn-ghost" onclick="selNone()">None</button>
+            <button class="btn btn-sm btn-ghost" onclick="selVideos()">Videos</button>
+        </div>
+        <div id="filesList" style="max-height:300px;overflow-y:auto;"></div>
+        <div style="display:flex;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid #333;">
+            <button class="btn" onclick="confirmFileSelection()">▶ Start Download</button>
+            <button class="btn btn-ghost" onclick="closeFileModal()">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<!-- Video player modal -->
+<div id="videoModal" class="modal">
+    <div class="modal-box">
+        <div class="modal-header"><div class="modal-title" id="videoTitle">🎬 Playing</div><button class="btn-close" onclick="closeVideo()">✕</button></div>
+
+        <div class="sub-status visible" id="subStatus">📝 Subtitles: OFF</div>
+
+        <div class="video-area" id="videoArea">
+            <video id="streamVideo" playsinline allowfullscreen></video>
+            <div class="sub-area" id="subArea">
+                <div id="subText" class="sub-text"></div>
+            </div>
+            <div class="player-bar" id="playerBar">
+                <button class="player-btn" id="btnPlay" onclick="togglePlay()">▶ Play</button>
+                <div class="player-sep"></div>
+                <span class="time" id="tCur">0:00</span>
+                <div class="progress-wrap" id="progressWrap" onclick="seekFromEvent(event)">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
+                <span class="time" id="tDur">0:00</span>
+                <span class="time" id="tRemaining">−0:00</span>
+                <button class="player-btn" id="btnSpeed" onclick="cycleSpeed()">1×</button>
+                <div class="player-sep"></div>
+                <button class="player-btn" id="btnVol" onclick="toggleMute()">🔊</button>
+                <div class="volume-wrap" style="width:68px;height:4px;background:rgba(255,255,255,0.15);border-radius:2px;cursor:pointer;position:relative;">
+                    <div id="volumeBar" style="height:100%;background:#ff0000;border-radius:2px;width:80%;"></div>
+                </div>
+                <div class="player-sep"></div>
+                <button class="player-btn" id="btnFull" onclick="toggleFullscreen()">⛶ FS</button>
+                <span style="flex:1;"></span>
+                <div class="sub-track-wrap">
+                    <label>Track</label>
+                    <select id="subTrack"></select>
+                </div>
+                <div id="subTrackLabel" style="color:#ff0000;font-weight:700;font-size:12px;font-family:monospace;"></div>
+                <div class="player-sep"></div>
+                <div class="sub-controls-wrap">
+                    <span class="sub-label">Size</span>
+                    <select id="subSize" class="sub-select" onchange="applySubStyle()">
+                        <option value="20">20</option><option value="24" selected>24</option><option value="32">32</option><option value="40">40</option><option value="48">48</option>
+                    </select>
+                    <span class="sub-label">Theme</span>
+                    <select id="subTheme" class="sub-select" onchange="applySubStyle()">
+                        <option value="white">White</option><option value="black">Black</option><option value="yellow">Yellow</option>
+                    </select>
+                    <span class="sub-label">Bg</span>
+                    <select id="subBg" class="sub-select" onchange="applySubStyle()">
+                        <option value="#000">Black</option><option value="rgba(0,0,0,0.6)">Transparent</option>
+                    </select>
+                    <button class="player-btn" onclick="resetSubOffset()">↺ Shift 0</button>
+                    <button class="btn btn-sm" onclick="toggleSubPanel()">🔍 Find Subs</button>
+                    <div class="player-sep"></div>
+                    <button class="btn btn-ghost btn-sm" onclick="closeVideo()">✕ Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Subtitle search panel -->
+<div id="subPanel" class="sub-panel">
+    <div class="sub-panel-box">
+        <button class="sub-panel-close" onclick="toggleSubPanel()">✕</button>
+        <div class="sub-panel-title">📥 Find Subtitles</div>
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+            <input id="subQuery" placeholder="Search subtitles (e.g. Blues Brothers)" style="flex:1;" onkeypress="if(event.key==='Enter') searchSubtitles()">
+            <button class="btn" style="padding:10px 16px;font-size:13px;" onclick="searchSubtitles()">Search</button>
+        </div>
+        <div id="subResults"></div>
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid #333;">
+            <div style="font-size:12px;color:#888;margin-bottom:6px;">Or paste a direct .srt/.vtt URL:</div>
+            <div style="display:flex;gap:6px;">
+                <input id="subManualUrl" placeholder="https://…/subs.srt" style="flex:1;">
+                <input id="subManualName" placeholder="name.srt" style="width:150px;">
+                <button class="btn" style="padding:10px 14px;font-size:13px;" onclick="useManualSubtitle()">Use</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+/* ── Debug ── */
+function debug() {
+    if (location.search.indexOf('debug=1') < 0) return;
+    const banner = document.getElementById('debugBanner');
+    if (!banner) return;
+    banner.classList.add('visible');
+    const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    set('dbg-trackCount', `tracks: ${player.subtitleTracks.length}`);
+    set('dbg-currentIndex', `index: ${player.currentTrackIndex}`);
+    const track = player.currentTrackIndex >= 0 ? player.subtitleTracks[player.currentTrackIndex] : null;
+    set('dbg-cueCount', `cues: ${track && track.cues ? track.cues.length : 0}`);
+    const v = document.getElementById('streamVideo');
+    set('dbg-currentTime', `time: ${v ? v.currentTime.toFixed(2) : 'n/a'}`);
+    const bar = document.getElementById('subArea');
+    set('dbg-barDisplay', `bar: ${bar ? (bar.style.display || '(none)') : 'n/a'}`);
+    set('dbg-barText', `barText: ${bar ? (bar.textContent || '') : ''}`);
+    set('dbg-raf', `raf: ${player.overlayRaf ? 'active' : 'off'}`);
+    requestAnimationFrame(debug);
+}
+
+/* ── State ── */
+let torrents = [], libraryEntries = [], modalFiles = [], modalHash = null;
+const player = { video: null, currentUrl: '', subtitleOffset: 0, subtitleTracks: [], currentTrackIndex: -1, overlayRaf: null, isPlaying: false };
+
+/* ── Helpers ── */
+const fmtBytes = (b) => { if (!b || b < 0) return '0 B'; const u = ['B','KB','MB','GB','TB']; const i = Math.min(Math.floor(Math.log(b) / Math.log(1024)), u.length - 1); return `${(b / 1024**i).toFixed(1)} ${u[i]}`; };
+const fmtDate = (ms) => new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+const fmtSpeed = (bps) => { if (!bps || bps < 100) return '0 B/s'; return fmtBytes(bps) + '/s'; };
+const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function showStatus(msg, type) {
+    const el = document.getElementById('status');
+    el.textContent = msg; el.className = 'status-' + type;
+    if (type === 'success') setTimeout(() => { if (el.textContent === msg) el.style.display = 'none'; }, 4500);
+}
+function toggleInfo() {
+    const p = document.getElementById('infoPanel'); const b = document.getElementById('infoToggleBtn');
+    p.classList.toggle('hidden'); b.textContent = p.classList.contains('hidden') ? 'ℹ️ Network Info' : '🙈 Hide Info';
+}
+
+/* ── Settings ── */
+async function loadSettings() {
+    try { const res = await fetch('/api/settings'); if (!res.ok) return; const d = await res.json();
+        document.getElementById('networkUrl').textContent = `http://${d.networkIP}:${d.port}`;
+        if (d.downloadLimitKBps) { document.getElementById('speedInput').value = d.downloadLimitKBps; document.getElementById('speedVal').textContent = `${d.downloadLimitKBps} KB/s`; }
+    } catch (e) {}
+}
+async function setSpeedLimit() {
+    const kbps = parseInt(document.getElementById('speedInput').value, 10) || null;
+    await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ downloadLimitKBps: kbps }) }).catch(() => {});
+    document.getElementById('speedVal').textContent = kbps ? `${kbps} KB/s` : 'Unlimited';
+    showStatus(kbps ? `⚡ Limited to ${kbps} KB/s` : '⚡ Speed limit removed', 'success');
+}
+
+/* ── Torrent management ── */
+async function addTorrent() {
+    const magnet = document.getElementById('magnetInput').value.trim();
+    if (!magnet) return showStatus('Paste a magnet link first', 'error');
+    showStatus('🔄 Connecting to peers…', 'info');
+    document.getElementById('addBtn').disabled = true;
+    try {
+        const res = await fetch('/api/torrent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ magnetURI: magnet }) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        document.getElementById('magnetInput').value = '';
+        showStatus('✅ Torrent added! Choose files below.', 'success');
+        openFileModal(data);
+        loadTorrents();
+    } catch (e) { showStatus(`❌ ${e.message}`, 'error'); }
+    finally { document.getElementById('addBtn').disabled = false; }
+}
+function uploadTorrent(event) {
+    const file = event.target.files[0];
+    if (!file?.name.endsWith('.torrent')) return showStatus('Select a .torrent file', 'error');
+    const form = new FormData(); form.append('torrent', file);
+    showStatus('📁 Processing torrent file…', 'info');
+    fetch('/api/torrent/file', { method: 'POST', body: form }).then(r => r.json()).then(data => {
+        if (data.error) throw new Error(data.error);
+        event.target.value = '';
+        showStatus('✅ Uploaded! Choose files below.', 'success');
+        openFileModal(data);
+        loadTorrents();
+    }).catch(e => showStatus(`❌ ${e.message}`, 'error'));
+}
+async function stopTorrent(hash) {
+    if (!confirm('Stop this torrent? Downloaded files are kept.')) return;
+    await fetch(`/api/torrent/${hash}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deleteFiles: false }) });
+    showStatus('⏸ Torrent stopped', 'success'); loadTorrents(); loadLibrary();
+}
+async function deleteTorrent(hash) {
+    if (!confirm('Delete torrent and files?')) return;
+    await fetch(`/api/torrent/${hash}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deleteFiles: true }) });
+    showStatus('🗑 Torrent deleted', 'success'); loadTorrents(); loadLibrary();
+}
+
+/* ── File modal ── */
+function openFileModal(data) {
+    modalHash = data.infoHash; modalFiles = data.files || [];
+    const hint = data.commonPrefix || data.commonSuffix ? `<div style="background:rgba(255,0,0,0.1);border:1px solid rgba(255,0,0,0.2);border-radius:6px;padding:8px;margin-bottom:10px;font-size:11px;color:#ff8888;">✂️ Cleaned names — ${data.commonPrefix ? `stripped prefix "${esc(data.commonPrefix)}" ` : ''}${data.commonSuffix ? `stripped suffix "${esc(data.commonSuffix)}"` : ''}</div>` : '';
+    document.getElementById('filesList').innerHTML = hint + modalFiles.map((f, i) => `
+        <div class="file-row">
+            <input type="checkbox" class="file-cb" data-i="${i}" ${f.selected ? 'checked' : ''}>
+            <div class="file-info"><div class="file-name" title="${esc(f.fullName ?? f.name)}">${esc(f.displayName ?? f.name)}</div><div class="file-size">${fmtBytes(f.length)}</div></div>
+            ${f.isVideo ? '<span style="font-size:11px;color:#ff8888;flex-shrink:0;">🎬</span>' : ''}
+        </div>
+    `).join('');
+    document.getElementById('fileModal').classList.add('active');
+}
+function closeFileModal() { document.getElementById('fileModal').classList.remove('active'); loadTorrents(); }
+const selAll = () => document.querySelectorAll('.file-cb').forEach(c => c.checked = true);
+const selNone = () => document.querySelectorAll('.file-cb').forEach(c => c.checked = false);
+const selVideos = () => document.querySelectorAll('.file-cb').forEach((c, i) => { c.checked = /\.(mp4|mkv|webm|avi|mov|wmv|flv|m4v|mpg|mpeg|ts)$/i.test(modalFiles[i]?.name ?? ''); });
+async function confirmFileSelection() {
+    const indices = [...document.querySelectorAll('.file-cb')].reduce((acc, cb, i) => { if (cb.checked) acc.push(i); return acc; }, []);
+    if (!indices.length) return alert('Select at least one file.');
+    await fetch(`/api/torrent/${modalHash}/select`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ indices }) });
+    showStatus(`▶ Downloading ${indices.length} file(s)`, 'success');
+    closeFileModal();
+}
+
+/* ── Render ── */
+async function loadTorrents() {
+    try { const res = await fetch('/api/torrents'); if (!res.ok) return; torrents = await res.json(); renderTorrents(); } catch (e) {}
+}
+function renderTorrents() {
+    const el = document.getElementById('torrentList');
+    if (!torrents.length) { el.innerHTML = '<div class="empty"><div class="empty-icon">⬇️</div>No active downloads</div>'; return; }
+    el.innerHTML = torrents.map(t => {
+        const pct = Math.round(t.progress * 100);
+        const isDone = pct >= 100;
+        const files = (t.files ?? []).map(f => {
+            const fpct = Math.round((f.progress ?? 0) * 100);
+            const ready = fpct >= 100;
+            const streamUrl = `/api/torrent/${t.infoHash}/stream/${f.index}`;
+            const vlcUrl = `/api/torrent/${t.infoHash}/vlc/${f.index}`;
+            const dlUrl = `/api/torrent/${t.infoHash}/download/${f.index}`;
+            const badge = ready ? 'badge-ready' : (f.selected ? 'badge-dl' : 'badge-paused');
+            const badgeTxt = ready ? 'Done' : (f.selected ? `${fpct}%` : 'Paused');
+            return `<div class="file-row">
+                <input type="checkbox" class="file-cb" ${f.selected ? 'checked' : ''} onchange="toggleFile('${t.infoHash}',${f.index},this.checked)">
+                <div class="file-info"><div class="file-name" title="${esc(f.fullName ?? f.name)}">${esc(f.displayName ?? f.name)}</div><div class="file-size">${fmtBytes(f.length)}</div></div>
+                ${f.selected && !ready ? `<div style="width:60px;height:4px;background:#333;border-radius:2px;overflow:hidden;"><div style="height:100%;background:#ff0000;width:${fpct}%"></div></div>` : ''}
+                <span class="badge ${badge}">${badgeTxt}</span>
+                ${f.isVideo ? `<div class="file-btns"><button class="btn btn-sm ${ready ? '' : 'btn-ghost'}" title="${ready ? 'Play' : 'Stream'}" onclick="playStream('${streamUrl}')">▶</button><a href="${vlcUrl}" download class="btn btn-sm btn-ghost" title="VLC">📺</a><button class="btn btn-sm btn-ghost" title="Copy URL" onclick="copyUrl('${location.origin}${streamUrl}')">🔗</button>${ready ? `<a href="${dlUrl}" download class="btn btn-sm btn-ghost" title="Download">⬇</a>` : ''}</div>` : ''}
+            </div>`;
+        }).join('');
+        return `<div class="torrent-item">
+            <div class="torrent-name" title="${esc(t.name)}">${esc(t.name)}</div>
+            <div style="height:5px;background:#333;border-radius:2px;overflow:hidden;margin-bottom:8px;"><div style="height:100%;background:#ff0000;width:${pct}%"></div></div>
+            <div class="torrent-stats"><span>📊 <strong>${pct}%</strong></span><span>🚀 ${fmtSpeed(t.downloadSpeed)}</span><span>👥 ${t.numPeers} peer${t.numPeers !== 1 ? 's' : ''}</span></div>
+            <div class="torrent-actions"><button class="btn btn-sm btn-ghost" onclick="stopTorrent('${t.infoHash}')">⏸ Stop</button><button class="btn btn-sm btn-ghost" onclick="deleteTorrent('${t.infoHash}')">🗑 Delete</button></div>
+            ${files}
+        </div>`;
+    }).join('');
+}
+async function toggleFile(hash, index, checked) {
+    await fetch(`/api/torrent/${hash}/select`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ indices: [index] }) });
+    loadTorrents();
+}
+async function loadLibrary() {
+    try { const res = await fetch('/api/library'); if (!res.ok) return; libraryEntries = await res.json(); renderLibrary(); } catch (e) {}
+}
+function renderLibrary() {
+    const query = document.getElementById('libSearch').value.trim().toLowerCase();
+    const sortKey = document.getElementById('libSort').value;
+    const el = document.getElementById('libraryList');
+    let entries = libraryEntries.filter(e => !query || e.name.toLowerCase().includes(query));
+    entries = entries.slice().sort((a, b) => {
+        switch (sortKey) {
+            case 'date-asc': return a.addedAt - b.addedAt;
+            case 'name-asc': return a.name.localeCompare(b.name);
+            case 'name-desc': return b.name.localeCompare(a.name);
+            case 'size-desc': return b.size - a.size;
+            default: return b.addedAt - a.addedAt;
+        }
+    });
+    document.getElementById('libCount').textContent = `(${entries.length}${query ? ' / ' + libraryEntries.length : ''})`;
+    if (!entries.length) {
+        el.innerHTML = `<div class="empty"><div class="empty-icon">${libraryEntries.length === 0 ? '📂' : '🔍'}</div>${libraryEntries.length === 0 ? 'No local videos yet.<br>Downloads appear here when finished.' : 'No matches found.'}</div>`;
+        return;
+    }
+    el.innerHTML = entries.map(e => {
+        const streamUrl = `/api/library/${e.id}/stream`;
+        const vlcUrl = `/api/library/${e.id}/vlc`;
+        const dlUrl = `/api/library/${e.id}/download`;
+        const display = e.name.replace(/\.[^.]+$/, '');
+        return `<div class="lib-item" id="lib-${e.id}">
+            <div style="font-size:20px;flex-shrink:0;opacity:0.8;">🎞</div>
+            <div class="lib-info" style="flex:1;min-width:0;">
+                <div class="lib-name" title="${esc(e.name)}">${esc(display)}</div>
+                <div class="lib-meta">${fmtBytes(e.size)} &bull; ${fmtDate(e.addedAt)}</div>
+            </div>
+            <div class="lib-btns" style="display:flex;gap:4px;flex-shrink:0;">
+                <button class="btn btn-sm" title="Play" onclick="playStream('${streamUrl}')">▶</button>
+                <a href="${vlcUrl}" download class="btn btn-sm btn-ghost" title="VLC">📺</a>
+                <button class="btn btn-sm btn-ghost" title="Copy link" onclick="copyUrl('${location.origin}${streamUrl}')">🔗</button>
+                <a href="${dlUrl}" download class="btn btn-sm btn-ghost" title="Download">⬇</a>
+                <button class="btn btn-sm btn-ghost" title="Trash" onclick="deleteLibEntry('${e.id}','${esc(e.name)}')">🗑</button>
+            </div>
+        </div>`;
+    }).join('');
+}
+async function deleteLibEntry(id, name) {
+    if (!confirm(`Move "${name}" to Trash?`)) return;
+    const res = await fetch(`/api/library/${id}`, { method: 'DELETE' }).catch(() => null);
+    if (!res?.ok) return showStatus('Delete failed', 'error');
+    libraryEntries = libraryEntries.filter(e => e.id !== id);
+    renderLibrary();
+    showStatus(`🗑 "${name}" moved to Trash`, 'success');
+}
+
+/* ── Clean movie name ── */
+function cleanMovieName(name) {
+    if (!name) return '';
+    return name
+        .replace(/\.(mp4|mkv|webm|avi|mov|wmv|flv|m4v|mpg|mpeg|ts|srt|vtt)$/i, '')
+        .replace(/\.(19|20)\d{2}\./gi, '.')
+        .replace(/\.(720|1080|2160|4k|8k)p?\b/gi, '.')
+        .replace(/\.(x264|x265|h264|h265|hevc|av1|avc)\b/gi, '.')
+        .replace(/\.(brrip|bdrip|dvdrip|webrip|web-dl|webdl|bluray|blu.?ray|hdtv|hdrip)\b/gi, '.')
+        .replace(/\.(bitloks|yify|yts|rarbg|eztv|tlF|tlf|ntgb|fgt)\b/gi, '.')
+        .replace(/\.(dts|dts-hd|truehd|ac3|aac|mp3|flac)\b/gi, '.')
+        .replace(/\.(multi|dual|subbed|dubbed|eng|english)\b/gi, '.')
+        .replace(/[._-]+/g, ' ')
+        .replace(/\([^)]*\)/, ' ')
+        .trim();
+}
+
+/* ── Subtitles ── */
+async function fetchOnlineSubtitles(query) {
+    try {
+        const res = await fetch(`/api/subtitles/search?q=${encodeURIComponent(query)}`);
+        const list = await res.json();
+        return (list || []).filter(s => s.source === 'online' && s.fileId).map(s => ({ name: s.release || s.filename, url: null, fileId: s.fileId }));
+    } catch (e) { return []; }
+}
+function loadSubtitlesFor(url) {
+    const torrentMatch = url.match(/^\/api\/torrent\/([a-f0-9]+)\/stream\/(\d+)$/);
+    const libMatch = url.match(/^\/api\/library\/([a-f0-9-]+)\/stream$/);
+    if (libMatch) return fetch(`/api/library/${libMatch[1]}/subtitles`).then(r => r.ok ? r.json() : []);
+    if (torrentMatch) {
+        return fetch('/api/torrents').then(r => r.json()).then(list => {
+            const t = list.find(x => x.infoHash === torrentMatch[1]);
+            const embedded = (t?.files ?? []).filter(f => f.isSubtitle).map(f => ({ name: f.name, url: `/api/torrent/${torrentMatch[1]}/subtitle/${f.index}` }));
+            const movieName = cleanMovieName(t?.name || '');
+            if (movieName) return fetchOnlineSubtitles(movieName).then(online => [...embedded, ...online]);
+            return embedded;
+        });
+    }
+    return Promise.resolve([]);
+}
+async function prefetchAllSubtitles(subs) {
+    for (let i = 0; i < subs.length; i++) {
+        const track = subs[i]; let contentUrl = track.url;
+        if (!contentUrl && track.fileId) {
+            try {
+                const res = await fetch(`/api/subtitles/download-online?fileId=${track.fileId}`);
+                const data = await res.json();
+                if (data.url) { contentUrl = data.url; track.url = data.url; }
+            } catch (e) { /* skip */ }
+        }
+        if (!contentUrl) continue;
+        try {
+            const proxyUrl = '/api/subtitles/download?url=' + encodeURIComponent(contentUrl);
+            const res = await fetch(proxyUrl);
+            const text = await res.text();
+            track.cues = parseSrt(text);
+        } catch (e) { /* skip */ }
+    }
+}
+function parseSrt(text) {
+    const out = []; const blocks = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split(/\n\s*\n/);
+    for (const b of blocks) {
+        const lines = b.trim().split('\n'); let tl = null, tr = null;
+        for (const l of lines) {
+            const m = l.match(/(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})/);
+            if (m) { tl = +m[1]*3600 + +m[2]*60 + +m[3] + +m[4]/1000; tr = +m[5]*3600 + +m[6]*60 + +m[7] + +m[8]/1000; }
+            else if (tl !== null && l.trim() && !l.includes('-->')) {
+                const clean = l.trim().replace(/<[^>]+>/g, '').replace(/&[^;]+;/g, '');
+                out.push({ start: tl, end: tr ?? tl + 3, text: clean }); tl = null;
+            }
+        }
+    }
+    return out;
+}
+
+/* ── Subtitle overlay — literal bar below video ── */
+function clearOverlay() {
+    if (player.overlayRaf) { cancelAnimationFrame(player.overlayRaf); player.overlayRaf = null; }
+    const bar = document.getElementById('subArea'); if (bar) { bar.style.display = 'none'; bar.classList.remove('visible'); }
+    const text = document.getElementById('subText'); if (text) text.textContent = '';
+    const status = document.getElementById('subStatus'); if (status) { status.style.display = 'none'; status.classList.remove('visible'); }
+}
+function applySubStyle() {
+    const bar = document.getElementById('subArea');
+    const text = document.getElementById('subText');
+    const t = document.getElementById('subTheme').value;
+    const size = (document.getElementById('subSize')?.value || '24') + 'px';
+    const bg = document.getElementById('subBg').value;
+    if (bar) bar.style.background = `linear-gradient(180deg, transparent 0%, ${bg} 40%, #000 100%)`;
+    if (text) {
+        text.style.fontSize = size;
+        if (t === 'white') { text.style.color = '#fff'; text.style.textShadow = '0 2px 8px #000, -1px -1px 2px #000, 1px -1px 2px #000, -1px 1px 2px #000, 1px 1px 2px #000'; }
+        else if (t === 'black') { text.style.color = '#000'; text.style.textShadow = '0 2px 8px #fff, -1px -1px 2px #fff, 1px -1px 2px #fff, -1px 1px 2px #fff, 1px 1px 2px #fff'; }
+        else if (t === 'yellow') { text.style.color = '#ff0'; text.style.textShadow = '0 2px 8px #000, -1px -1px 2px #000, 1px -1px 2px #000, -1px 1px 2px #000, 1px 1px 2px #000'; }
+    }
+}
+async function applySubtitleOverlay(video) {
+    clearOverlay();
+    const idx = player.currentTrackIndex;
+    if (idx < 0 || !video) return;
+    const track = player.subtitleTracks[idx];
+    if (!track) return;
+    const cues = track.cues;
+    if (!cues || cues.length === 0) return;
+
+    const bar = document.getElementById('subArea');
+    const text = document.getElementById('subText');
+    const status = document.getElementById('subStatus');
+    applySubStyle();
+    bar.style.display = 'block'; bar.classList.add('visible');
+    text.style.display = 'block';
+    if (status) { status.textContent = `📝 Subtitles: ${esc(track.name)}`; status.style.display = 'block'; status.classList.add('visible'); }
+
+    const tick = () => {
+        if (!player.isPlaying) return;
+        const v = document.getElementById('streamVideo');
+        if (!v) return;
+        const t = v.currentTime - player.subtitleOffset;
+        let subtitleText = '';
+        for (const c of cues) { if (t >= c.start && t < c.end) { subtitleText = c.text; break; } }
+        text.textContent = subtitleText;
+        text.style.display = subtitleText ? 'block' : 'none';
+        debug();
+        player.overlayRaf = requestAnimationFrame(tick);
+    };
+    player.overlayRaf = requestAnimationFrame(tick);
+}
+
+/* ── Play stream ── */
+async function playStream(url) {
+    const v = document.getElementById('streamVideo');
+    const select = document.getElementById('subTrack');
+    const label = document.getElementById('subTrackLabel');
+    player.video = v; player.currentUrl = url; player.subtitleOffset = 0;
+    player.subtitleTracks = []; player.currentTrackIndex = -1;
+    player.isPlaying = false;
+    select.innerHTML = ''; label.textContent = '';
+    clearOverlay();
+    v.pause(); v.removeAttribute('src'); v.load(); v.src = url;
+    try {
+        const subs = await loadSubtitlesFor(url);
+        player.subtitleTracks = subs;
+        const opt = document.createElement('option'); opt.value = 'off'; opt.textContent = 'Off'; select.appendChild(opt);
+        subs.forEach((s, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = s.name; select.appendChild(o); });
+        select.disabled = subs.length === 0;
+        let autoIdx = -1;
+        for (let i = 0; i < subs.length; i++) { if (/\b(en|english)\b/i.test(subs[i].name)) { autoIdx = i; break; } }
+        if (autoIdx < 0 && subs.length > 0) autoIdx = 0;
+        if (autoIdx >= 0) {
+            select.value = String(autoIdx);
+            player.currentTrackIndex = autoIdx;
+            label.textContent = `← ${esc(subs[autoIdx].name)}`;
+            label.style.color = '#ff0000';
+        }
+    } catch (e) {
+        select.innerHTML = '<option value="off">Off</option>'; select.disabled = true;
+    }
+    select.onchange = () => {
+        const idx = select.value;
+        if (idx === 'off' || !player.subtitleTracks[idx]) {
+            player.currentTrackIndex = -1; label.textContent = ''; label.style.color = '#eee'; clearOverlay(); return;
+        }
+        player.currentTrackIndex = Number(idx);
+        label.textContent = `← ${esc(player.subtitleTracks[idx].name)}`;
+        label.style.color = '#ff0000';
+        applySubtitleOverlay(v);
+    };
+    document.getElementById('videoTitle').textContent = '🎬 Playing';
+    document.getElementById('videoModal').classList.add('active');
+    prefetchAllSubtitles(player.subtitleTracks).then(() => {
+        const ready = player.subtitleTracks.filter(t => t.cues).length;
+        if (ready) { showStatus(`📥 ${ready} subtitle track(s) cached`, 'success'); if (player.currentTrackIndex >= 0) applySubtitleOverlay(v); }
+    });
+    if (player.currentTrackIndex >= 0) applySubtitleOverlay(v);
+    try { await v.play(); } catch (e) { console.error('play failed:', e); }
+    player.isPlaying = true;
+    debug();
+    setupPlayerControls(v);
+}
+
+let playerControlsSetup = false;
+function setupPlayerControls(v) {
+    if (playerControlsSetup) return;
+    document.getElementById('btnPlay').onclick = togglePlay;
+    document.getElementById('btnSpeed').onclick = cycleSpeed;
+    document.getElementById('btnVol').onclick = toggleMute;
+    document.getElementById('btnFull').onclick = toggleFullscreen;
+    v.onplay = () => { document.getElementById('btnPlay').textContent = '❚❚ Pause'; player.isPlaying = true; debug(); };
+    v.onpause = () => { document.getElementById('btnPlay').textContent = '▶ Play'; player.isPlaying = false; debug(); };
+    v.ontimeupdate = () => {
+        if (v.duration) {
+            const pct = (v.currentTime / v.duration) * 100;
+            document.getElementById('progressBar').style.width = pct + '%';
+            document.getElementById('tCur').textContent = fmtTime(v.currentTime);
+            document.getElementById('tDur').textContent = fmtTime(v.duration);
+            document.getElementById('tRemaining').textContent = '−' + fmtTime(Math.max(0, v.duration - v.currentTime));
+        }
+    };
+    v.onloadedmetadata = () => { document.getElementById('tDur').textContent = fmtTime(v.duration); document.getElementById('tRemaining').textContent = '−' + fmtTime(Math.max(0, v.duration - v.currentTime)); };
+    v.onended = () => { document.getElementById('btnPlay').textContent = '▶ Play'; player.isPlaying = false; debug(); };
+    let volDragging = false;
+    const volumeWrap = document.getElementById('volumeWrap');
+    volumeWrap.onmousedown = () => { volDragging = true; };
+    volumeWrap.onmousemove = (e) => { if (!volDragging) return; setVolumeFromEvent(e); };
+    window.onmouseup = () => { volDragging = false; };
+    playerControlsSetup = true;
+}
+
+function togglePlay() { const v = document.getElementById('streamVideo'); if (v.paused) v.play(); else v.pause(); }
+function fmtTime(s) { if (!s || !isFinite(s)) return '0:00'; const m = Math.floor(s / 60); const sec = Math.floor(s % 60).toString().padStart(2, '0'); return `${m}:${sec}`; }
+function seekFromEvent(e) { const v = document.getElementById('streamVideo'); if (!v.duration) return; const rect = e.currentTarget.getBoundingClientRect(); const x = e.clientX - rect.left; v.currentTime = (x / rect.width) * v.duration; }
+function cycleSpeed() { const v = document.getElementById('streamVideo'); const rates = [0.5, 1, 1.25, 1.5, 2]; let cur = v.playbackRate || 1; let next = rates[0]; for (let i = 0; i < rates.length; i++) { if (rates[i] > cur) { next = rates[i]; break; } } v.playbackRate = next; document.getElementById('btnSpeed').textContent = next + '×'; }
+function toggleMute() { const v = document.getElementById('streamVideo'); v.muted = !v.muted; document.getElementById('btnVol').textContent = v.muted ? '🔇' : '🔊'; }
+function setVolumeFromEvent(e) { const v = document.getElementById('streamVideo'); const wrap = document.getElementById('volumeWrap'); const rect = wrap.getBoundingClientRect(); let x = e.clientX - rect.left; x = Math.max(0, Math.min(1, x / rect.width)); v.volume = x; v.muted = false; document.getElementById('volumeBar').style.width = (x * 100) + '%'; document.getElementById('btnVol').textContent = x === 0 ? '🔇' : '🔊'; }
+function toggleFullscreen() { const v = document.getElementById('streamVideo'); if (!document.fullscreenElement) v.requestFullscreen().catch(() => {}); else document.exitFullscreen().catch(() => {}); }
+function resetSubOffset() { player.subtitleOffset = 0; debug(); }
+function closeVideo() {
+    const v = document.getElementById('streamVideo');
+    v.pause(); v.removeAttribute('src'); v.load(); clearOverlay();
+    player.isPlaying = false;
+    document.getElementById('subTrack').innerHTML = '<option value="off">Off</option>';
+    document.getElementById('subTrackLabel').textContent = '';
+    document.getElementById('videoModal').classList.remove('active');
+}
+
+/* ── Subtitle search / manual ── */
+function toggleSubPanel() { document.getElementById('subPanel').classList.toggle('active'); }
+async function searchSubtitles() {
+    const q = document.getElementById('subQuery').value.trim();
+    if (!q) return;
+    const box = document.getElementById('subResults');
+    box.innerHTML = '<div style="color:#888;font-size:12px;padding:8px;">Searching…</div>';
+    try {
+        const res = await fetch(`/api/subtitles/search?q=${encodeURIComponent(q)}`);
+        const list = await res.json();
+        box.innerHTML = '';
+        if (!list || !list.length) { box.innerHTML = '<div style="color:#888;font-size:12px;padding:8px;">No subtitles found.</div>'; return; }
+        list.slice(0, 12).forEach(s => {
+            const el = document.createElement('div'); el.className = 'sub-result';
+            if (s.source === 'online') {
+                el.innerHTML = `<div class="sub-result-meta">${esc(s.release || s.filename)} &bull; ${esc(s.language)}</div>
+                    <button onclick="useSubtitle(null,'${esc(s.release || s.filename)}',${s.fileId})">Use</button>
+                    <button onclick="previewSubtitle(null,'${esc(s.release || s.filename)}',${s.fileId})">Preview</button>`;
+            } else {
+                el.innerHTML = `<div class="sub-result-meta">${esc(s.filename)} &bull; ${esc(s.language)}</div>
+                    <button onclick="useSubtitle('${encodeURIComponent(s.url)}','${esc(s.filename)}')">Use</button>
+                    <button onclick="previewSubtitle('${encodeURIComponent(s.url)}','${esc(s.filename)}')">Preview</button>`;
+            }
+            box.appendChild(el);
+        });
+    } catch (e) { box.innerHTML = '<div style="color:#f88;font-size:12px;padding:8px;">Search failed.</div>'; }
+}
+async function useSubtitle(url, name, fileId) {
+    if (fileId) {
+        const res = await fetch(`/api/subtitles/download-online?fileId=${fileId}`);
+        const data = await res.json();
+        if (data.url) { addSubtitleTrackFromUrl(data.url, name, true); }
+        else { showStatus('Download failed: ' + (data.error || 'no URL'), 'error'); return; }
+    } else { addSubtitleTrackFromUrl(url, name, true); }
+    document.getElementById('subPanel').classList.remove('active');
+    showStatus('📥 Subtitle loaded: ' + name, 'success');
+}
+async function useManualSubtitle() {
+    const url = document.getElementById('subManualUrl').value.trim();
+    const name = document.getElementById('subManualName').value.trim() || 'subtitle.srt';
+    if (!url) return;
+    addSubtitleTrackFromUrl(url, name, true);
+    document.getElementById('subManualUrl').value = ''; document.getElementById('subManualName').value = '';
+    document.getElementById('subPanel').classList.remove('active');
+    showStatus('📥 Manual subtitle loaded: ' + name, 'success');
+}
+async function previewSubtitle(url, name, fileId) {
+    if (fileId) {
+        const res = await fetch(`/api/subtitles/download-online?fileId=${fileId}`);
+        const data = await res.json();
+        if (data.url) addSubtitleTrackFromUrl(data.url, name, false);
+        else showStatus('Download failed: ' + (data.error || 'no URL'), 'error');
+    } else { addSubtitleTrackFromUrl(url, name, false); }
+}
+async function addSubtitleTrackFromUrl(url, name, selectIt, fileId) {
+    const v = document.getElementById('streamVideo');
+    if (!url && fileId) {
+        try {
+            const res = await fetch(`/api/subtitles/download-online?fileId=${fileId}`);
+            const data = await res.json();
+            if (data.url) url = data.url;
+            else { showStatus('Download failed: ' + (data.error || 'no URL'), 'error'); return; }
+        } catch (e) { showStatus('Subtitle fetch failed', 'error'); return; }
+    }
+    for (let i = 0; i < player.subtitleTracks.length; i++) {
+        if (player.subtitleTracks[i].name === name) { if (selectIt) select.value = String(i); return; }
+    }
+    player.subtitleTracks.push({ name, url });
+    const i = player.subtitleTracks.length - 1;
+    const o = document.createElement('option'); o.value = String(i); o.textContent = name; select.appendChild(o);
+    select.disabled = false;
+    if (selectIt) {
+        select.value = String(i);
+        player.currentTrackIndex = i;
+        document.getElementById('subTrackLabel').textContent = `← ${esc(name)}`;
+        document.getElementById('subTrackLabel').style.color = '#ff0000';
+        applySubtitleOverlay(v);
+    }
+}
+
+/* ── Copy URL ── */
+function copyUrl(url) {
+    navigator.clipboard.writeText(url).then(() => showStatus('🔗 URL copied', 'success')).catch(() => showStatus('Copy failed', 'error'));
+}
+
+/* ── Drag-drop ── */
+const uploadZone = document.getElementById('uploadZone');
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => {
+    e.preventDefault(); uploadZone.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (!file?.name.endsWith('.torrent')) return;
+    const dt = new DataTransfer(); dt.items.add(file);
+    document.getElementById('torrentFile').files = dt.files;
+    uploadTorrent({ target: { files: dt.files } });
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeVideo(); closeFileModal(); } });
+
+/* ── Init ── */
+async function init() {
+    await loadSettings();
+    await Promise.all([loadTorrents(), loadLibrary()]);
+    setInterval(loadTorrents, 2000);
+    setInterval(loadLibrary, 7000);
+    debug();
+}
+init();
+</script>
+</body>
+</html>

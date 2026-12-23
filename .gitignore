@@ -1,0 +1,38 @@
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# State (keep local)
+state.json
+torrent-state.json
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets — never track
+credentials.json
+proton-recovery-phrase.pdf
+*.env
+.env
+secrets*
+*.key
+*.pem
+*.pfx
+# Media — never push videos/audio
+grand-cinema/downloads/
+*.mp4
+*.mkv
+*.avi
+*.mov
+*.m4v
+*.part
+*.download
+*.srt
+*.vtt
+*.jpg
+*.jpeg
+*.png

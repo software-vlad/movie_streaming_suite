@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TorrentFinder v4.0</title>
+<link href="https://fonts.googleapis.com/css2?family=YouTube+Sans:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { font-size: 17px; }
+body { font-family: 'YouTube Sans', sans-serif; background: #ffffff; color: #0f0f0f; min-height: 100vh; line-height: 1.5; padding: 20px 24px; }
+header { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px 0 20px; border-bottom: 1px solid #e0e0e0; margin-bottom: 20px; }
+.logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.5rem; color: #ff0000; text-decoration: none; font-family: 'JetBrains Mono', monospace; }
+.logo-img { width: 32px; height: 32px; background: #ff0000; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; }
+nav { display: flex; gap: 10px; flex-wrap: wrap; }
+.nav-btn { display: inline-flex; align-items: center; gap: 6px; padding: 12px 22px; border-radius: 8px; border: 1px solid #e0e0e0; background: #f1f1f1; color: #0f0f0f; font-size: 1.1rem; font-weight: 600; text-decoration: none; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
+.nav-btn:hover { background: #e0e0e0; border-color: #ff0000; color: #ff0000; }
+.nav-btn.active { background: #ff0000; color: #fff; border-color: #ff0000; }
+.theme-switcher { display: flex; gap: 6px; margin-top: 8px; }
+.theme-chip { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #e0e0e0; cursor: pointer; transition: all 0.15s ease; }
+.theme-chip.active { border-color: #ff0000; transform: scale(1.15); }
+.theme-chip.light-red { background: #ffffff; }
+.theme-chip.dark { background: #0f0f0f; }
+.theme-chip.redblack { background: #110000; }
+.theme-chip.cream { background: #fffbf0; }
+main { max-width: 1200px; margin: 0 auto; }
+h1 { font-size: clamp(2rem, 5vw, 2.8rem); margin-bottom: 8px; }
+h1 span { color: #ff0000; }
+p.subtitle { color: #5f6368; margin-bottom: 24px; font-size: 1rem; }
+.quick-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
+.tag-pill { display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px; border-radius: 8px; background: #f1f1f1; border: 1px solid #e0e0e0; color: #0f0f0f; font-size: 1rem; font-weight: 600; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
+.tag-pill:hover { background: #e0e0e0; border-color: #ff0000; color: #ff0000; }
+.search-box { display: flex; gap: 10px; margin-bottom: 24px; flex-wrap: wrap; }
+.search-box input { flex: 2; min-width: 200px; font-size: 1.1rem; padding: 14px 16px; border: 1px solid #e0e0e0; border-radius: 8px; background: #f9f9f9; color: #0f0f0f; font-family: inherit; }
+.search-box input:focus { outline: none; border-color: #ff0000; }
+.btn { font-size: 1.15rem; padding: 14px 28px; border-radius: 8px; border: none; cursor: pointer; font-family: inherit; font-weight: 600; transition: all 0.15s ease; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.btn-primary { background: #ff0000; color: #fff; }
+.btn-primary:hover { background: #cc0000; }
+.btn-ghost { background: #f1f1f1; color: #0f0f0f; border: 1px solid #e0e0e0; }
+.btn-ghost:hover { background: #e0e0e0; border-color: #ff0000; color: #ff0000; }
+.btn-watch { background: #ff0000; color: #fff; font-weight: 700; }
+.btn-watch:hover { background: #cc0000; }
+.btn-sm { font-size: 1rem; padding: 10px 20px; }
+.loader { display: none; flex-direction: column; align-items: center; gap: 12px; padding: 40px; text-align: center; }
+.spinner { width: 32px; height: 32px; border: 3px solid #e0e0e0; border-top: 3px solid #ff0000; border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.controls-bar { display: none; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+.results-count { font-size: 1.1rem; font-weight: 600; color: #5f6368; font-family: 'JetBrains Mono', monospace; }
+.filter-tab { font-size: 1rem; padding: 8px 16px; border-radius: 6px; border: 1px solid #e0e0e0; background: #f9f9f9; color: #0f0f0f; cursor: pointer; font-family: inherit; transition: all 0.15s ease; }
+.filter-tab:hover { background: #e0e0e0; }
+.filter-tab.active { background: #ff0000; color: #fff; border-color: #ff0000; }
+.browse-grid { display: none; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; margin: 24px 0; }
+.browse-card { background: #f9f9f9; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden; transition: all 0.2s ease; }
+.browse-card:hover { border-color: #ff0000; transform: translateY(-2px); }
+.browse-poster { width: 100%; height: 300px; background: #f1f1f1; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 4rem; }
+.browse-poster img { width: 100%; height: 100%; object-fit: cover; }
+.browse-title { font-size: 1.2rem; font-weight: 700; padding: 14px 18px 4px; }
+.browse-meta { font-size: 1rem; color: #5f6368; padding: 0 18px 14px; }
+.results-list { display: flex; flex-direction: column; gap: 12px; }
+.card { background: #f9f9f9; border: 1px solid #e0e0e0; border-radius: 8px; padding: 18px 22px; display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: center; transition: all 0.2s ease; }
+.card:hover { border-color: #ff0000; }
+.card-info { min-width: 0; }
+.card-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-meta { display: flex; gap: 8px; flex-wrap: wrap; }
+.badge { font-size: 0.9rem; padding: 4px 10px; border-radius: 6px; background: #e0e0e0; color: #5f6368; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+.badge.score-pill { background: #ffe8e8; color: #cc0000; }
+.card-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.btn-copy { background: #f1f1f1; color: #0f0f0f; border: 1px solid #e0e0e0; font-weight: 600; }
+.btn-copy:hover { background: #e0e0e0; border-color: #ff0000; }
+.btn-launch { background: #ff0000; color: #fff; font-weight: 700; }
+.btn-launch:hover { background: #cc0000; }
+.toast { display: none; position: fixed; top: 24px; left: 50%; transform: translateX(-50%); background: #0f0f0f; color: #fff; padding: 12px 24px; border-radius: 8px; font-weight: 600; z-index: 1000; font-size: 1.1rem; }
+@media (max-width: 768px) { main { padding: 1rem; } .search-box { flex-direction: column; } .card { grid-template-columns: 1fr; } .card-actions { width: 100%; justify-content: space-between; } }
+</style>
+</head>
+<body>
+
+<header>
+  <a href="/" class="logo"><div class="logo-img">⚡</div><div class="logo-text">TorrentFinder v4.0</div></a>
+  <nav>
+    <a href="http://localhost:9532/" class="nav-btn">🏠 Home</a>
+    <a href="http://localhost:5555/" class="nav-btn">🎬 Cinema</a>
+    <a href="/" class="nav-btn active">🔍 Finder</a>
+  </nav>
+  <div class="theme-switcher" title="Theme">
+    <div class="theme-chip light-red active" data-theme="light-red" onclick="setTheme(this, 'light-red')"></div>
+    <div class="theme-chip dark" data-theme="dark" onclick="setTheme(this, 'dark')"></div>
+    <div class="theme-chip redblack" data-theme="redblack" onclick="setTheme(this, 'redblack')"></div>
+    <div class="theme-chip cream" data-theme="cream" onclick="setTheme(this, 'cream')"></div>
+  </div>
+</header>
+
+<main>
+  <h1>Universal <span>Torrent Intelligence</span></h1>
+  <p class="subtitle">Real-time decentralized indexing across piratebay, yts, and solidtorrents. Instant magnet extraction powered by FastAPI.</p>
+
+  <div class="quick-tags">
+    <span class="tag-pill" onclick="setQuery('beverly hills ninja')">🎬 Beverly Hills Ninja</span>
+    <span class="tag-pill" onclick="setQuery('ubuntu 24.04 desktop iso')">🐧 Ubuntu 24.04 ISO</span>
+    <span class="tag-pill" onclick="setQuery('arch linux iso')">⚡ Arch Linux</span>
+    <span class="tag-pill" onclick="setQuery('blender 4.0')">🎨 Blender 4.0</span>
+  </div>
+
+  <div class="search-box">
+    <input type="text" id="query" placeholder="Search movies, games, software, ISOs… (Press '/' to focus)" autofocus onkeydown="if(event.key==='Enter') doSearch()">
+    <button class="btn btn-instant btn-primary" onclick="doBestMagnet()">⚡ Best Magnet</button>
+    <button class="btn btn-primary" onclick="doSearch()">Deep Search</button>
+    <button class="btn btn-ghost" onclick="doBrowse()">🎬 Browse Movies</button>
+  </div>
+
+  <div class="browse-grid" id="browse-grid"></div>
+
+  <div class="loader" id="loader">
+    <div class="spinner"></div>
+    <p>Querying multi-node swarm network…</p>
+  </div>
+
+  <div class="controls-bar" id="controls-bar">
+    <div class="results-count" id="results-count">0 RESULTS INDEXED</div>
+    <div class="filter-tabs">
+      <button class="filter-tab active" onclick="sortResults('score')">Best Match</button>
+      <button class="filter-tab" onclick="sortResults('seeders')">Most Seeders</button>
+      <button class="filter-tab" onclick="sortResults('size')">Smallest Size</button>
+    </div>
+  </div>
+
+  <div class="results-list" id="results-list"></div>
+</main>
+
+<div class="toast" id="toast">MAGNET COPIED TO CLIPBOARD!</div>
+
+<script>
+function setTheme(el, t) {
+  document.documentElement.setAttribute('data-theme', t);
+  document.querySelectorAll('.theme-chip').forEach(function(c) {
+    c.classList.toggle('active', c === el);
+  });
+  localStorage.setItem('finder-theme', t);
+}
+(function() {
+  var saved = localStorage.getItem('finder-theme');
+  if (saved) {
+    var chip = document.querySelector('.theme-chip[data-theme="' + saved + '"]');
+    document.documentElement.setAttribute('data-theme', saved);
+    if (chip) chip.classList.add('active');
+  }
+})();
+
+var currentResults = [];
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === '/' && document.activeElement.tagName !== 'INPUT') {
+    e.preventDefault();
+    document.getElementById('query').focus();
+  }
+});
+
+function setQuery(q) {
+  document.getElementById('query').value = q;
+  doSearch();
+}
+
+async function doSearch() {
+  var q = document.getElementById('query').value.trim();
+  if (!q) return;
+  document.getElementById('loader').style.display = 'flex';
+  document.getElementById('results-list').innerHTML = '';
+  document.getElementById('controls-bar').style.display = 'none';
+  try {
+    var res = await fetch('/api/search?q=' + encodeURIComponent(q));
+    currentResults = await res.json();
+    renderResults(currentResults);
+  } catch (e) {
+    alert('Search failed: ' + e);
+  } finally {
+    document.getElementById('loader').style.display = 'none';
+  }
+}
+
+async function doBestMagnet() {
+  var q = document.getElementById('query').value.trim();
+  if (!q) return alert('Enter a search query first!');
+  document.getElementById('loader').style.display = 'flex';
+  try {
+    var res = await fetch('/api/best?q=' + encodeURIComponent(q));
+    var data = await res.json();
+    if (data && data.magnet) {
+      copyToClipboard(data.magnet);
+      showToast('⚡ BEST MAGNET GRABBED! (' + data.seeders + ' SEEDERS)');
+      currentResults = [data];
+      renderResults([data]);
+    } else {
+      alert('No torrent found for query.');
+    }
+  } catch (e) {
+    alert('Fetch failed.');
+  } finally {
+    document.getElementById('loader').style.display = 'none';
+  }
+}
+
+function sortResults(type) {
+  document.querySelectorAll('.filter-tab').forEach(function(t) { t.classList.remove('active'); });
+  event.target.classList.add('active');
+  if (type === 'seeders') {
+    currentResults.sort(function(a,b) { return b.seeders - a.seeders; });
+  } else if (type === 'score') {
+    currentResults.sort(function(a,b) { return b.score - a.score; });
+  } else if (type === 'size') {
+    currentResults.sort(function(a,b) { return (a.raw_bytes || 0) - (b.raw_bytes || 0); });
+  }
+  renderResults(currentResults);
+}
+
+function renderResults(list) {
+  var container = document.getElementById('results-list');
+  container.innerHTML = '';
+  document.getElementById('controls-bar').style.display = 'flex';
+  document.getElementById('results-count').innerText = list.length + ' RESULTS INDEXED & RANKED BY SWARM HEALTH';
+  list.forEach(function(item) {
+    var card = document.createElement('div');
+    card.className = 'card';
+    var titleHtml = escapeHtml(item.title);
+    var magnetHtml = escapeHtml(item.magnet);
+    card.innerHTML = '' +
+      '<div class="card-info">' +
+        '<div class="card-title">' + titleHtml + '</div>' +
+        '<div class="card-meta">' +
+          '<span class="badge score-pill">HEALTH SCORE: ' + item.score + '</span>' +
+          '<span class="seeds">🌱 ' + item.seeders + ' seeds</span>' +
+          '<span class="leechs">📥 ' + item.leechers + ' leech</span>' +
+          '<span class="badge">' + item.size + '</span>' +
+          '<span class="badge" style="color: #cc0000;">' + item.provider + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="card-actions">' +
+        '<button class="btn btn-copy" onclick="copyToClipboard(\'' + magnetHtml + '\')">Copy Magnet</button>' +
+        '<a href="' + magnetHtml + '" class="btn btn-launch">Launch ⚡</a>' +
+      '</div>';
+    container.appendChild(card);
+  });
+}
+
+async function doBrowse() {
+  document.getElementById('loader').style.display = 'flex';
+  document.getElementById('results-list').innerHTML = '';
+  document.getElementById('controls-bar').style.display = 'none';
+  try {
+    var res = await fetch('/api/browse');
+    var movies = await res.json();
+    renderBrowse(movies);
+  } catch (e) {
+    alert('Browse failed: ' + e);
+  } finally {
+    document.getElementById('loader').style.display = 'none';
+  }
+}
+
+function renderBrowse(movies) {
+  var container = document.getElementById('browse-grid');
+  container.style.display = 'grid';
+  container.style.gridTemplateColumns = 'repeat(auto-fill, minmax(240px, 1fr))';
+  container.style.gap = '18px';
+  container.style.margin = '24px 0';
+  container.innerHTML = '';
+  movies.forEach(function(m) {
+    var card = document.createElement('div');
+    card.className = 'browse-card';
+    var titleHtml = escapeHtml(m.title);
+    var magnetHtml = escapeHtml(m.magnet);
+    card.innerHTML = '' +
+      '<div class="browse-poster">' +
+        (m.poster ? '<img src="' + m.poster + '" alt="' + titleHtml + '">' : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:4rem;background:#f1f1f1">🎬</div>') +
+      '</div>' +
+      '<div class="browse-title">' + titleHtml + '</div>' +
+      '<div class="browse-meta">' + m.seeders + ' seeds &bull; ' + m.size + '</div>' +
+      '<button class="btn btn-watch" onclick="addToCinema(\'' + magnetHtml + '\')">➕ Open in Cinema</button>';
+    container.appendChild(card);
+  });
+}
+
+function addToCinema(magnet) {
+  fetch('http://localhost:5555/api/torrent', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ magnetURI: magnet })
+  }).then(function() {
+    showToast('⚡ Sent to Cinema!');
+    window.open('http://localhost:5555/', '_blank');
+  }).catch(function() {
+    showToast('Cinema not reachable', 'error');
+  });
+}
+
+function copyToClipboard(text) {
+  navigator.clipboard.writeText(text);
+  showToast('MAGNET COPIED TO CLIPBOARD!');
+}
+
+function showToast(msg) {
+  var t = document.getElementById('toast');
+  t.innerText = msg;
+  t.style.display = 'block';
+  setTimeout(function() { t.style.display = 'none'; }, 3000);
+}
+
+function escapeHtml(str) {
+  return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+}
+</script>
+
+</body>
+</html>
