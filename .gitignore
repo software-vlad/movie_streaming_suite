@@ -36,3 +36,6 @@ grand-cinema/downloads/
 *.jpg
 *.jpeg
 *.png
+__pycache__/
+*.pyc
+*.pyo
