@@ -59,3 +59,9 @@ uploads/
 *.zip
 *.rar
 *.7z
+
+# Launcher logs & local backups
+.logs/
+*.pid
+__pycache__/
+backup_v2/

@@ -97,6 +97,22 @@ CLI: `python3 torrent_finder.py --best "Dune 2021"`, `--cli "Dune 2021"`, `--por
 ## Run it
 
 ```bash
+cd ~/Code/movie_streaming_suite
+./start.sh          # start everything and wait until it's ready
+./start.sh open     # same, then open http://localhost:9532 in your browser
+./start.sh stop     # stop all three services
+./start.sh restart  # stop, then start again
+./start.sh status   # see what's running
+```
+
+The launcher starts **Movies (5555)**, **Find (8765)** and **Hub (9532)** in the background, checks each one is answering, and prints the links. Logs are written to `.logs/` (`hub.log`, `cinema.log`, `finder.log`). It automatically picks a Python that has FastAPI/Uvicorn installed for Find, and it's safe to run again when things are already running.
+
+Open `http://localhost:9532` for Home, `/gallery/` for the Gallery, `/cinema/` for Movies and `/finder/` for Find.
+
+<details>
+<summary>Or start the three services by hand (three terminals)</summary>
+
+```bash
 # Terminal 1 — Hub (9532)
 cd movie_streaming_suite && node hub-server.js
 
@@ -107,7 +123,7 @@ cd movie_streaming_suite/grand-cinema && node server.js
 cd movie_streaming_suite/torrent-finder && python3 torrent_finder.py
 ```
 
-Open `http://localhost:9532` for Home, `/gallery/` for the Gallery, `/cinema/` for Movies and `/finder/` for Find.
+</details>
 
 **Requirements:** Node.js (Hub, Movies), Python 3.9+ stdlib + FastAPI/Uvicorn (Find), ffmpeg for the transcode relay (`brew install ffmpeg` on macOS, `sudo apt-get install ffmpeg` on Linux).
 
