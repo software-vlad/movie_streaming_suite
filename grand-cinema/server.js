@@ -489,7 +489,7 @@ async function loadState() {
 // TORRENT HELPERS
 // ═══════════════════════════════════════════════════════════════════════════════
 
-function addTorrentAsync(source, magnetURI = null) {
+function addTorrentAsync(source, magnetURI = null, timeoutMs = CONNECT_TIMEOUT) {
     return new Promise((resolve, reject) => {
         let settled = false;
         const done = (fn, val) => {
@@ -505,7 +505,7 @@ function addTorrentAsync(source, magnetURI = null) {
         const timer = setTimeout(() => {
             try { client.remove(t.infoHash); } catch {}
             done(reject, new Error('Connection timeout — no peers found'));
-        }, CONNECT_TIMEOUT);
+        }, timeoutMs);
 
         t.once('ready', () => {
             t.files.forEach(f => f.deselect());
@@ -620,15 +620,19 @@ app.post('/api/settings', (req, res) => {
 // ─── Torrent: Add ────────────────────────────────────────────────────────────
 
 app.post('/api/torrent', async (req, res) => {
-    const { magnetURI } = req.body;
+    const { magnetURI, timeoutMs } = req.body;
     if (!magnetURI?.trim()) return res.status(400).json({ error: 'magnetURI required' });
 
     // Return existing if already active
     const existing = [...activeTorrents.values()].find(t => t._magnetURI === magnetURI);
     if (existing) return res.json(torrentPayload(existing));
 
+    // Optional shorter wait for Instant play (bounded), default remains CONNECT_TIMEOUT.
+    const wait = Number.isFinite(Number(timeoutMs))
+        ? Math.max(5000, Math.min(120000, Math.round(Number(timeoutMs))))
+        : CONNECT_TIMEOUT;
     try {
-        const t = await addTorrentAsync(magnetURI, magnetURI);
+        const t = await addTorrentAsync(magnetURI, magnetURI, wait);
         autoSelectVideos(t);
         persistState();
         res.json(torrentPayload(t));

@@ -410,7 +410,12 @@ h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 780; letter-spac
 .toast.out { opacity: 0; transform: translateY(8px); transition: all .2s ease; }
 
 /* ── Dialogs ───────────────────────────────────────────────────────────── */
-dialog.sheet { border: none; padding: 0; background: transparent; color: var(--text); max-width: none; max-height: none; overflow: visible; }
+dialog { margin: auto; }
+dialog.sheet {
+    position: fixed; inset: 0; margin: auto; width: fit-content; height: fit-content;
+    max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px);
+    border: none; padding: 0; background: transparent; color: var(--text); overflow: visible;
+}
 dialog.sheet::backdrop { background: var(--scrim); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 dialog.sheet[open] { animation: suite-pop .24s var(--ease); }
 .sheet-card {

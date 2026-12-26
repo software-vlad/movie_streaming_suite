@@ -73,20 +73,31 @@ const CINEMETA = 'https://v3-cinemeta.strem.io';
 const GALLERY_GENRES = ['Action', 'Adventure', 'Animation', 'Biography', 'Comedy', 'Crime', 'Documentary', 'Drama', 'Family', 'Fantasy', 'History', 'Horror', 'Mystery', 'Romance', 'Sci-Fi', 'Sport', 'Thriller', 'War', 'Western'];
 const galleryCache = new Map(); // key -> { exp, data }
 
-async function fetchJsonRemote(url, timeoutMs = 11000) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, {
-      signal: ctrl.signal,
-      redirect: 'follow',
-      headers: { 'User-Agent': 'MovieNight/1.0 (local home theater)', 'Accept': 'application/json' }
-    });
-    if (!res.ok) throw new Error(`Upstream responded ${res.status}`);
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
+async function fetchJsonRemote(url, timeoutMs = 12000, attempts = 2) {
+  let lastErr;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, {
+        signal: ctrl.signal,
+        redirect: 'follow',
+        headers: { 'User-Agent': 'MovieNight/1.0 (local home theater)', 'Accept': 'application/json' }
+      });
+      if (!res.ok) {
+        const err = new Error('Upstream responded ' + res.status);
+        err.status = res.status;
+        throw err;
+      }
+      return await res.json();
+    } catch (e) {
+      lastErr = e;
+      if (attempt + 1 < attempts) await new Promise(r => setTimeout(r, 400));
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  throw lastErr;
 }
 
 function metahub(kind, size, id) {
@@ -151,16 +162,26 @@ async function handleGalleryApi(res, u, p) {
       let skip = parseInt(u.searchParams.get('skip') || '0', 10);
       if (!Number.isFinite(skip) || skip < 0) skip = 0;
       skip = Math.min(600, Math.floor(skip / 50) * 50);
+      // Cinemeta only paginates the overall catalog — its genre lists are a single 50-title page
+      // (genre=…/skip=… returns 404), so treat a genre view as a complete list.
+      const paged = !genre;
+      if (!paged) skip = 0;
       const parts = ['catalog', 'movie', 'top'];
       if (genre) parts.push('genre=' + encodeURIComponent(genre));
       if (skip > 0) parts.push('skip=' + skip);
       const key = 'catalog:' + parts.join('/');
       const data = await galleryCached(key, 10 * 60 * 1000, async () => {
-        const raw = await fetchJsonRemote(`${CINEMETA}/${parts.join('/')}.json`);
+        let raw;
+        try {
+          raw = await fetchJsonRemote(`${CINEMETA}/${parts.join('/')}.json`);
+        } catch (err) {
+          if (skip > 0 && err && err.status === 404) raw = { metas: [], hasMore: false };
+          else throw err;
+        }
         return {
           ok: true,
           items: (raw.metas || []).map(trimCatalogMeta).filter(x => x.id),
-          hasMore: !!raw.hasMore,
+          hasMore: paged ? !!raw.hasMore : false,
           skip
         };
       });
@@ -192,6 +213,7 @@ async function handleGalleryApi(res, u, p) {
 
     sendJson(res, 404, { error: 'Unknown gallery endpoint' });
   } catch (e) {
+    console.warn('[gallery] ' + p + ' failed: ' + (e && e.message ? e.message : e));
     sendJson(res, 502, { error: 'Movie database is not responding right now', detail: e.message });
   }
 }

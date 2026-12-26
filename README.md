@@ -27,8 +27,8 @@ Open **Gallery** in the top bar (`/gallery/`):
 - **Browse** popular movies in a poster grid with **Popular / Top rated / Newest** sorting, genre chips (Action, Comedy, Drama, Horror, Sci-Fi, Thriller, Animation, Romance, Family) and **Show more**.
 - **Search** any title from the big search box (or press `/`).
 - **Tap a poster** → a detail view opens with the backdrop, poster, rating, runtime, genres, description, cast and director, and **automatically searches every provider for the best copies** (using the movie's IMDB id).
-- Copies are ranked best-first. **Instant play** (ON by default, remembered in `localStorage`) shows a short countdown on the best copy and then opens Movies with the magnet and `autoplay=1`.
-- Movies skips the file picker for auto-play links, picks the largest video file and opens the player immediately.
+- Copies are ranked best-first. **Instant play** (ON by default, remembered in `localStorage`) shows a short countdown on the best copy and then opens Movies with the magnet and `autoplay=1`. Copies with zero seeders are never auto-played.
+- Movies skips the file picker for auto-play links, picks the largest video file and opens the player immediately. If the connection cannot be made within ~35 seconds, the dialog explains likely causes (VPN/firewall blocking peer-to-peer, or a dead copy) and stays on screen until you close it.
 - **Instant play OFF** keeps you on the copies list: press **Play Best Copy**, another copy's **Play**, or **See all copies in Find** (`/finder/?q=Name Year`).
 
 Metadata comes from **Cinemeta** (free, no API key) through the Hub's cached proxy:
@@ -77,8 +77,9 @@ CLI: `python3 torrent_finder.py --best "Dune 2021"`, `--cli "Dune 2021"`, `--por
 ### Subtitles — built in, styled, and remembered
 
 - Sidecar files (`.srt`, `.vtt`, `.ass`, `.ssa`, `.sub`), embedded tracks from active torrents, and OpenSubtitles search/download (credentials via `/api/settings` or `OPSUB_USER`/`OPSUB_KEY`/`OPSUB_PASS`).
+- **Every available English subtitle is included automatically**: on playback the app gathers sidecar files, embedded tracks **and** the full OpenSubtitles result list, then quietly downloads them all in the background (two at a time) so every track in the list is ready to switch to — no extra clicks.
 - Six **style presets** with live previews: Classic, Big & Bold, Cinema Yellow, High Contrast, Clean Outline, Sky Blue.
-- Fine controls: text size, color, background (none/soft/solid), delay, plus per-movie track memory (`Remember for this movie`).
+- Fine controls: text size, color, background (none/soft/solid), **timing nudges `← 0.2s` / `0.2s →`**, coarser `−0.5s` / `+0.5s`, and **Reset timing** — plus per-movie track memory (`Remember for this movie`).
 - Subtitles render above the player controls, zoom (hide black bars) is ON by default, and subtitle preferences persist in `localStorage` (`suite-sub-prefs`, `suite-sub-choices`, `suite-sub-memory`, `suite-player-fit`).
 
 ---
@@ -139,7 +140,7 @@ movie_streaming_suite/
 
 ## Troubleshooting
 
-- **Nothing streams / no peers** — check the torrent's seeders and your connection; the best copy is normally well seeded.
+- **Stuck on “Connecting to peers and fetching metadata…”** — most free VPNs and many corporate/region VPNs block peer-to-peer traffic. Turn the VPN off (or split-tunnel the browser/localhost) and try again. Also check the copy has seeders — Instant play will not auto-start a zero-seeder copy, and it shows the hint after ~35 seconds.
 - **Browser can't play a format** — the transcode relay handles it if `ffmpeg` is on PATH.
 - **Gallery says the movie database isn't answering** — Cinemeta needs internet access; posters are loaded from `images.metahub.space` and missing ones fall back to a gradient tile.
 - **No copies for a title** — Torrentio/Bitsearch/Cinemeta all need internet; try Find with a shorter name.

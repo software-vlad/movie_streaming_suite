@@ -593,7 +593,7 @@
         return Suite.api('/api/gallery/catalog?genre=' + encodeURIComponent(state.genre) + '&skip=' + skip);
     }
 
-    async function loadCatalog(reset) {
+    async function loadCatalog(reset, attempt = 0) {
         if (state.loading && !reset) return;
         const rid = ++state.reqId;
         state.loading = true;
@@ -611,20 +611,35 @@
         }
         try {
             // First visit pulls two pages at once so "Top rated" and "Newest" have a good pool to sort.
-            const skips = reset ? [0, 50] : [state.skip];
-            const pages = await Promise.all(skips.map(fetchCatalogPage));
+            // Genre lists are a single page upstream, so only the skip=0 page is requested there.
+            const skips = reset ? (state.genre ? [0] : [0, 50]) : [state.skip];
+            const results = await Promise.allSettled(skips.map(fetchCatalogPage));
             if (rid !== state.reqId) return;
+            const okPages = results.filter(r => r.status === 'fulfilled').map(r => r.value || {});
+            if (!okPages.length) {
+                const reason = results.find(r => r.status === 'rejected');
+                const err = (reason && reason.reason) || new Error('Could not load movies');
+                if (reset && attempt === 0) {
+                    // One quiet retry for a dropped connection before bothering the viewer.
+                    state.loading = false;
+                    await new Promise(r => setTimeout(r, 700));
+                    if (rid === state.reqId) return loadCatalog(true, 1);
+                    return;
+                }
+                throw err;
+            }
             const seen = new Set(state.browse.map(x => x.id));
-            pages.forEach(pg => (pg.items || []).forEach(it => {
+            okPages.forEach(pg => (pg.items || []).forEach(it => {
                 if (it && it.id && !seen.has(it.id)) { state.browse.push(it); seen.add(it.id); }
             }));
-            const last = pages[pages.length - 1] || {};
-            state.skip = (Number.isFinite(last.skip) ? last.skip : (skips[skips.length - 1] || 0)) + 50;
-            state.hasMore = last.hasMore !== false;
+            const lastSkip = Math.max(...okPages.map(pg => Number.isFinite(pg.skip) ? pg.skip : 0));
+            state.skip = lastSkip + 50;
+            const allLoaded = results.every(r => r.status === 'fulfilled');
+            state.hasMore = !state.genre && (allLoaded ? okPages[okPages.length - 1].hasMore !== false : true);
             if (!state.browse.length) {
                 $('gGrid').innerHTML = stateHtml({
                     icon: 'film', title: 'No movies here yet',
-                    text: 'Try another genre or press Show more in a moment.',
+                    text: 'Try another genre or press Refresh in a moment.',
                     button: 'Refresh', retry: 'browse'
                 });
                 Suite.hydrateIcons($('gGrid'));
@@ -838,6 +853,11 @@
         stopCountdown();
         const d = state.detail;
         if (!d || !d.copies.length || !$('gdInstant').checked) return;
+        const best = d.copies[0];
+        if (!best || !(Number(best.seeders) > 0)) {
+            $('gdCopiesSub').textContent = 'The top copy has no seeders right now — pick another copy below.';
+            return;
+        }
         const btn = document.querySelector('#gdCopies .gd-copy.best .gd-play');
         const label = btn && btn.querySelector('.gd-play-label');
         if (!btn || !label) return;

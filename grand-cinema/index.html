@@ -451,7 +451,10 @@
         .swatch { width: 42px; height: 42px; }
         .pp-delay { gap: 8px; flex-wrap: wrap; }
         .pp-delay button.pp-step { height: 46px; padding: 0 14px; border-radius: 11px; font-size: 15.5px; }
-        .pp-delay-val { font-size: 15px; min-width: 60px; }
+        .pp-delay button.pp-step-fine { background: var(--accent); color: #fff; font-weight: 800; box-shadow: 0 2px 0 var(--accent-edge); }
+        .pp-delay button.pp-step-fine:hover { background: var(--accent-hover, var(--accent)); filter: brightness(1.06); }
+        .pp-delay button.pp-step-reset { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); }
+        .pp-delay-val { font-size: 15px; min-width: 60px; text-align: center; }
         .pp-results { gap: 8px; margin-top: 12px; }
         .sub-result { padding: 12px 12px 12px 14px; border-radius: 14px; gap: 12px; }
         .sr-name { font-size: 14.5px; }
@@ -843,10 +846,12 @@
                     <div class="pp-row">
                         <span class="pp-row-label">Delay</span>
                         <div class="pp-delay">
-                            <button type="button" class="pp-step" data-delay="-0.5" title="Subtitles earlier">−0.5s</button>
+                            <button type="button" class="pp-step" data-delay="-0.5" title="Shift subtitles earlier by 0.5 seconds">−0.5s</button>
+                            <button type="button" class="pp-step pp-step-fine" data-delay="-0.2" title="Shift subtitles earlier by 0.2 seconds" aria-label="Subtitles 0.2 seconds earlier">← 0.2s</button>
                             <span class="pp-delay-val" id="delayVal">+0.0s</span>
-                            <button type="button" class="pp-step" data-delay="0.5" title="Subtitles later">+0.5s</button>
-                            <button type="button" class="pp-step" data-delay="reset" title="Reset delay">Reset</button>
+                            <button type="button" class="pp-step pp-step-fine" data-delay="0.2" title="Shift subtitles later by 0.2 seconds" aria-label="Subtitles 0.2 seconds later">0.2s →</button>
+                            <button type="button" class="pp-step" data-delay="0.5" title="Shift subtitles later by 0.5 seconds">+0.5s</button>
+                            <button type="button" class="pp-step pp-step-reset" data-delay="reset" title="Reset subtitle timing">Reset timing</button>
                         </div>
                     </div>
                 </div>
@@ -1364,10 +1369,12 @@
         }
         openDialog(addDialog);
         addProgress.classList.remove('hidden');
-        addProgressText.textContent = 'Connecting to peers and fetching metadata…';
+        addProgressText.textContent = instant
+            ? 'Finding the best copy and connecting to peers…'
+            : 'Connecting to peers and fetching metadata…';
         addBtn.disabled = true;
         try {
-            const data = await Suite.api('/api/torrent', { method: 'POST', body: { magnetURI: magnet } });
+            const data = await Suite.api('/api/torrent', { method: 'POST', body: instant ? { magnetURI: magnet, timeoutMs: 35000 } : { magnetURI: magnet } });
             magnetInput.value = '';
             closeDialog(addDialog);
             refreshTorrents();
@@ -1386,7 +1393,11 @@
             Suite.toast('Torrent added — choose what to download', 'success');
             openFilesDialog(data);
         } catch (e) {
-            showAddError(e.message || 'Could not add torrent');
+            let msg = e.message || 'Could not add torrent';
+            if (/timeout|no peers|not reachable|failed|network/i.test(msg) || instant) {
+                msg += ' — this can happen when a VPN or firewall blocks peer-to-peer connections, or when the copy has no seeders. Try turning your VPN off, or pick a different copy.';
+            }
+            showAddError(msg);
         } finally {
             addProgress.classList.add('hidden');
             addBtn.disabled = false;
@@ -1900,8 +1911,6 @@ async function collectTracks(media) {
                 status: 'idle', cues: [], error: null
             });
         });
-        // If local sidecar files exist, use them without touching the online API.
-        if (tracks.length) return tracks;
     } else if (media.kind === 'torrent') {
         try {
             const list = await Suite.api('/api/torrents');
@@ -1915,7 +1924,8 @@ async function collectTracks(media) {
             });
         } catch {}
     }
-    // No local tracks → search OpenSubtitles with a cleaned movie title.
+    // Always also search OpenSubtitles (English) so every available subtitle is included,
+    // even when local sidecar files or embedded tracks already exist.
     if (S.settings && S.settings.subtitleConfigured === false) return tracks;
     const q = (media.query || '').trim() || Suite.cleanQuery(media.fileName || media.title || '');
     const online = await searchOnline(q);
@@ -1996,6 +2006,20 @@ async function setActiveTrack(id, opts) {
     return ok;
 }
 /** Pick the best working track automatically: saved choice → local → embedded → online, English first. */
+/** Quietly download every other available subtitle so the whole list is ready to switch to. */
+async function prefetchTracks(token) {
+    const queue = P.tracks.filter(t => t.status === 'idle');
+    let i = 0;
+    const worker = async () => {
+        while (i < queue.length) {
+            if (token !== P.loadToken || !P.open) return;
+            const t = queue[i++];
+            if (t.status !== 'idle') continue;
+            await ensureTrackLoaded(t);
+        }
+    };
+    await Promise.all([worker(), worker()]);
+}
 async function autoSelectTrack(token) {
     if (!P.tracks.length) { updateSubUI(); return; }
 
@@ -2714,7 +2738,10 @@ async function openPlayer(media) {
         if (token !== P.loadToken || !P.open) return;
         P.tracks = tracks;
         updateSubUI();
-        if (tracks.length) await autoSelectTrack(token);
+        if (tracks.length) {
+            await autoSelectTrack(token);
+            if (token === P.loadToken && P.open) prefetchTracks(token);
+        }
     })();
 }
 function closePlayer() {
