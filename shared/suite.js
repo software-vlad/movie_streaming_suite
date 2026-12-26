@@ -54,7 +54,12 @@
         wifi: '<path d="M2.5 9a14.5 14.5 0 0 1 19 0M5.7 12.4a10 10 0 0 1 12.6 0M8.8 15.7a5.3 5.3 0 0 1 6.4 0"/><path d="M12 19.2h.01"/>',
         subtitle: '<rect x="2.5" y="4.5" width="19" height="15" rx="2.6"/><path d="M6.5 14.5h5M14 14.5h3.5M6.5 10.5h3M12 10.5h5.5"/>',
         zoomIn: '<rect x="2.5" y="5" width="19" height="14" rx="2.6"/><path d="M8 12h8M12 8v8"/>',
-        zoomOut: '<rect x="2.5" y="5" width="19" height="14" rx="2.6"/><path d="M8 12h8"/>'
+        zoomOut: '<rect x="2.5" y="5" width="19" height="14" rx="2.6"/><path d="M8 12h8"/>',
+        history: '<path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3.5V8h4.5"/><path d="M12 7.5V12l3.2 1.9"/>',
+        chevronUp: '<path d="m5.5 15 6.5-6.5L18.5 15"/>',
+        hardDrive: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 13h18"/><path d="M7 16.5h.01M10.5 16.5h.01"/>',
+        trendingUp: '<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+        flame: '<path d="M12 3c.6 3.4 4.8 5.2 4.8 10.2A4.8 4.8 0 0 1 12 18a4.8 4.8 0 0 1-4.8-4.8c0-2 .9-3.5 2-4.7.3 1.5 1 2.4 2 2.9C11.6 8.7 11.6 5.6 12 3z"/><path d="M12 21a7 7 0 0 0 7-7"/>'
     };
 
     function icon(name, cls) {
@@ -96,6 +101,86 @@
     function fmtDate(ms) {
         try { return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); }
         catch { return ''; }
+    }
+
+    /* ── Watch progress (Continue watching / Resume) ─────────────────────── */
+    // Stored locally as { [key]: { t: secondsWatched, d: secondsDuration, at: ms } }.
+    // Keys: "lib:<library id>" for saved movies, "t:<infoHash>:<fileIndex>" for streams.
+    const WATCH_KEY = 'suite-watch-progress';
+    function readWatch() {
+        try {
+            const o = JSON.parse(localStorage.getItem(WATCH_KEY) || '{}');
+            return o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+        } catch { return {}; }
+    }
+    function writeWatch(o) {
+        try { localStorage.setItem(WATCH_KEY, JSON.stringify(o)); } catch {}
+    }
+    const progress = {
+        keyFor(media) {
+            if (!media) return '';
+            if (media.kind === 'library') return media.id ? 'lib:' + media.id : '';
+            if (media.hash) return 't:' + media.hash + ':' + media.index;
+            return '';
+        },
+        all() { return readWatch(); },
+        get(key) {
+            if (!key) return null;
+            const p = readWatch()[key];
+            return p && p.d > 0 && p.t > 0 ? p : null;
+        },
+        /** Save a position. Near the end (last 12s) or before 5s is treated as done / not started. */
+        set(key, t, d) {
+            if (!key || !isFinite(t) || !isFinite(d) || d <= 0) return;
+            const o = readWatch();
+            if (t >= d - 12) { if (key in o) { delete o[key]; writeWatch(o); } return; }
+            if (t < 5) return;
+            o[key] = { t: Math.round(t), d: Math.round(d), at: Date.now() };
+            const keys = Object.keys(o);
+            if (keys.length > 80) keys.sort((a, b) => (o[a].at || 0) - (o[b].at || 0)).slice(0, keys.length - 80).forEach(k => delete o[k]);
+            writeWatch(o);
+        },
+        clear(key) {
+            if (!key) return;
+            const o = readWatch();
+            if (key in o) { delete o[key]; writeWatch(o); }
+        },
+        ratio(p) { return p && p.d > 0 ? Math.max(0, Math.min(1, p.t / p.d)) : 0; },
+        isInProgress(p, minT) { return !!(p && p.d > 60 && p.t >= (minT ?? 10) && p.t < p.d - 20); }
+    };
+
+    /* ── Ambient glow, scroll-aware top bar, back-to-top ─────────────────── */
+    function initAmbient() {
+        if (document.querySelector('.ambient')) return;
+        const d = document.createElement('div');
+        d.className = 'ambient';
+        d.setAttribute('aria-hidden', 'true');
+        d.innerHTML = '<i></i><i></i>';
+        document.body.insertBefore(d, document.body.firstChild);
+    }
+    function initScrollChrome() {
+        const bar = document.querySelector('.topbar');
+        if (bar) {
+            const onScroll = () => bar.classList.toggle('scrolled', window.scrollY > 6);
+            window.addEventListener('scroll', onScroll, { passive: true });
+            onScroll();
+        }
+        if (document.querySelector('.to-top')) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'to-top';
+        btn.setAttribute('aria-label', 'Back to top');
+        btn.title = 'Back to top';
+        btn.innerHTML = icon('chevronUp');
+        document.body.appendChild(btn);
+        let raf = 0;
+        const update = () => { raf = 0; btn.classList.toggle('show', window.scrollY > 620); };
+        window.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(update); }, { passive: true });
+        update();
+        btn.addEventListener('click', () => {
+            const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+        });
     }
 
     /* ── Filename intelligence ───────────────────────────────────────────── */
@@ -293,9 +378,10 @@
         if (!wrap) { wrap = document.createElement('div'); wrap.className = 'toast-wrap'; wrap.setAttribute('role', 'status'); wrap.setAttribute('aria-live', 'polite'); document.body.appendChild(wrap); }
         const el = document.createElement('div');
         el.className = 'toast ' + type;
+        const ttl = ms ?? (type === 'error' ? 5200 : 3200);
+        el.style.setProperty('--ttl', ttl + 'ms');
         el.innerHTML = `${icon(type === 'success' ? 'check' : type === 'error' ? 'alert' : 'info')}<span>${esc(msg)}</span>`;
         wrap.appendChild(el);
-        const ttl = ms ?? (type === 'error' ? 5200 : 3200);
         setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 220); }, ttl);
         return el;
     }
@@ -376,9 +462,10 @@
         urls, withQs,
         THEMES, readTheme, setTheme, renderSwitches,
         topbar, footer,
-        toast, confirm: confirmDialog, api, copyText, debounce, onReady
+        toast, confirm: confirmDialog, api, copyText, debounce, onReady,
+        progress
     };
 
     // Hydrate whatever is already in the DOM once ready.
-    onReady(() => { hydrateIcons(document); });
+    onReady(() => { initAmbient(); hydrateIcons(document); initScrollChrome(); });
 })();

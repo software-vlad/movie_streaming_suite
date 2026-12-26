@@ -596,6 +596,24 @@
             .pc-time #tDur, .pc-time .pc-time-sep { display: none; }
             .sp-desc { display: none; }
         }
+
+        /* ══════════════════════ Watch progress & resume ══════════════════════ */
+        .poster-resume { display: flex; margin-bottom: 7px; }
+        .poster-resume .badge {
+            height: 30px; font-size: 13px; padding: 0 11px; gap: 6px; border-color: transparent;
+            background: var(--accent); color: #fff; box-shadow: 0 4px 14px rgba(30, 10, 4, .35);
+        }
+        .poster-resume .badge .ic { width: 15px; height: 15px; vertical-align: 0; }
+        .poster-resume .badge b { font-variant-numeric: tabular-nums; }
+        .poster-progress {
+            position: absolute; left: 0; right: 0; bottom: 0; height: 7px; z-index: 5;
+            background: rgba(8, 5, 4, .42);
+        }
+        .poster-progress > i {
+            display: block; height: 100%; border-radius: 0 99px 99px 0;
+            background: linear-gradient(90deg, #FFD166, var(--accent));
+            box-shadow: 0 0 12px rgba(255, 120, 60, .6);
+        }
     </style>
 </head>
 <body>
@@ -1031,20 +1049,26 @@
                 .map((b, bi) => `<span class="badge${bi === 0 ? ' badge-accent' : ''}">${esc(b)}</span>`).join('');
             const subBits = [info.year, info.audio, Suite.fmtBytes(e.size), Suite.fmtDate(e.addedAt)].filter(Boolean);
             const id = esc(e.id);
+            const pr = Suite.progress.get('lib:' + e.id);
+            const resume = Suite.progress.isInProgress(pr, 10);
+            const resumeAt = resume ? Suite.fmtClock(pr.t) : '';
+            const pct = resume ? Math.max(3, Math.min(100, Math.round(Suite.progress.ratio(pr) * 100))) : 0;
             return `<article class="movie-card" data-id="${id}" style="animation-delay:${Math.min(i * 45, 270)}ms">
-                <div class="poster" tabindex="0" role="button" aria-label="Play ${esc(title)}" style="${art.style}">
+                <div class="poster" tabindex="0" role="button" aria-label="${resume ? `Resume ${esc(title)} at ${esc(resumeAt)}` : `Play ${esc(title)}`}" style="${art.style}">
                     <div class="poster-mono" aria-hidden="true">${esc(initial)}</div>
                     <div class="poster-top">${badges}</div>
                     <div class="cc-flag" data-cc="${id}"></div>
                     <div class="poster-bottom">
+                        ${resume ? `<div class="poster-resume"><span class="badge"><i data-ic="history"></i> Resume · <b>${esc(resumeAt)}</b></span></div>` : ''}
                         <div class="poster-title">${esc(title)}</div>
                         <div class="poster-sub">${subBits.map(esc).join('<span class="dot"></span>')}</div>
                     </div>
                     <div class="poster-hover"><span class="play-orb"><i data-ic="play"></i></span></div>
+                    ${resume ? `<div class="poster-progress" aria-hidden="true"><i style="width:${pct}%"></i></div>` : ''}
                 </div>
                 <div class="movie-body">
                     <div class="movie-actions">
-                        <button class="btn btn-primary btn-play" data-act="play"><i data-ic="play"></i> Play Movie</button>
+                        <button class="btn btn-primary btn-play" data-act="play"${resume ? ` title="Resume from ${esc(resumeAt)}"` : ''}><i data-ic="play"></i> ${resume ? 'Resume Movie' : 'Play Movie'}</button>
                         <a class="btn btn-soft" href="/api/library/${id}/vlc" download title="Open in VLC"><i data-ic="tv"></i> VLC</a>
                         <button class="btn btn-soft" data-act="copy" title="Copy stream link"><i data-ic="link"></i> Copy link</button>
                         <a class="btn btn-soft" href="/api/library/${id}/download" download title="Download file"><i data-ic="download"></i> Save file</a>
@@ -1709,7 +1733,10 @@ const P = {
     rafId: null,
     shownText: undefined,
     loadToken: 0,
-    dragRatio: null
+    dragRatio: null,
+    resumeAt: 0,
+    started: false,
+    lastSaveAt: 0
 };
 
 function activeTrack() {
@@ -2662,6 +2689,27 @@ $('subMemory').addEventListener('change', (e) => {
     Suite.toast(subMemory ? 'Subtitle memory on — your picks are remembered' : 'Subtitle memory off — saved choices were forgotten', 'info', 2600);
 });
 
+/* ── Watch progress (Continue watching / Resume) ─────────────────────────── */
+function saveProgressNow() {
+    if (!P.open || !P.media || !P.started) return;
+    const key = Suite.progress.keyFor(P.media);
+    if (!key) return;
+    const t = video.currentTime, d = video.duration;
+    if (!isFinite(t) || !isFinite(d) || d <= 0) return;
+    P.lastSaveAt = performance.now();
+    if (t < 5) { if (Suite.progress.get(key)) Suite.progress.clear(key); return; }
+    Suite.progress.set(key, t, d);
+}
+function maybeSaveProgress() {
+    if (!P.open || !P.media || !P.started || video.seeking) return;
+    if (performance.now() - P.lastSaveAt < 2500) return;
+    saveProgressNow();
+}
+function resumeTimeFor(media) {
+    const p = Suite.progress.get(Suite.progress.keyFor(media));
+    return p && Suite.progress.isInProgress(p, 10) ? p.t : 0;
+}
+
 /* ── Open / close player ─────────────────────────────────────────────────── */
 async function openPlayer(media) {
     P.loadToken++;
@@ -2675,6 +2723,9 @@ async function openPlayer(media) {
     P.shownText = undefined;
     P.panelOpen = false;
     P.dragRatio = null;
+    P.started = false;
+    P.lastSaveAt = 0;
+    P.resumeAt = resumeTimeFor(media);
 
     // Reset overlay & panel
     subPanel.classList.remove('open');
@@ -2746,6 +2797,7 @@ async function openPlayer(media) {
 }
 function closePlayer() {
     if (!P.open) return;
+    saveProgressNow();
     P.open = false;
     P.loadToken++;
     clearTimeout(P.controlsTimer);
@@ -2785,18 +2837,30 @@ video.addEventListener('play', () => {
     if (P.open) scheduleHideControls();
 });
 video.addEventListener('playing', () => {
+    P.started = true;
     hideBuffering();
     setPlayUI();
     if (P.open) scheduleHideControls();
 });
 video.addEventListener('canplay', hideBuffering);
 video.addEventListener('loadeddata', () => { hideBuffering(); setPlayUI(); });
-video.addEventListener('loadedmetadata', () => { setPlayUI(); layoutSubLayer(); updateProgressUI(); });
+video.addEventListener('loadedmetadata', () => {
+    setPlayUI(); layoutSubLayer(); updateProgressUI();
+    const at = P.resumeAt;
+    if (at > 0 && P.open) {
+        P.resumeAt = 0;
+        if (isFinite(video.duration) && at < video.duration - 15) {
+            try { video.currentTime = at; P.shownText = undefined; } catch (e) {}
+            Suite.toast(`Resuming at ${Suite.fmtClock(at)}`, 'info', 2200);
+        }
+    }
+});
 video.addEventListener('durationchange', updateProgressUI);
 video.addEventListener('resize', layoutSubLayer);
-video.addEventListener('timeupdate', () => { if (P.dragRatio == null) updateProgressUI(); });
+video.addEventListener('timeupdate', () => { if (P.dragRatio == null) updateProgressUI(); maybeSaveProgress(); });
 video.addEventListener('pause', () => {
     if (!P.open) return;
+    saveProgressNow();
     setPlayUI();
     hideBuffering();
     clearTimeout(P.controlsTimer);
@@ -2805,10 +2869,11 @@ video.addEventListener('pause', () => {
 video.addEventListener('waiting', () => { if (P.open) showBuffering(); });
 video.addEventListener('stalled', () => { if (P.open) showBuffering(); });
 video.addEventListener('seeking', () => { if (P.open && !video.paused) showBuffering(); });
-video.addEventListener('seeked', hideBuffering);
+video.addEventListener('seeked', () => { hideBuffering(); saveProgressNow(); });
 video.addEventListener('ended', () => {
     hideBuffering();
     setPlayUI();
+    if (P.media) Suite.progress.clear(Suite.progress.keyFor(P.media));
     if (P.open) { showBigPlay(true); wakeControls(); }
 });
 video.addEventListener('error', () => {

@@ -71,6 +71,14 @@
         .recent-info { position: absolute; left: 13px; right: 13px; bottom: 11px; z-index: 2; color: #fff; }
         .recent-title { font-family: var(--font-display); font-size: 15.5px; font-weight: 780; letter-spacing: -.015em; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; text-shadow: 0 1px 10px rgba(0, 0, 0, .55); }
         .recent-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; font-size: 11.5px; font-weight: 600; color: rgba(255, 255, 255, .7); }
+        .recent-resume {
+            position: absolute; top: 11px; right: 11px; z-index: 2; display: inline-flex; align-items: center; gap: 5px;
+            height: 28px; padding: 0 10px; border-radius: 999px; background: var(--accent); color: #fff;
+            font-size: 12.5px; font-weight: 760; font-variant-numeric: tabular-nums; box-shadow: 0 6px 16px rgba(20, 8, 4, .35);
+        }
+        .recent-resume .ic { width: 14px; height: 14px; vertical-align: 0; }
+        .recent-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; z-index: 3; background: rgba(8, 5, 4, .4); }
+        .recent-progress > i { display: block; height: 100%; border-radius: 0 99px 99px 0; background: linear-gradient(90deg, #FFD166, var(--accent)); }
 
         /* ══════════════════════ Apps ══════════════════════ */
         .app-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
@@ -294,6 +302,74 @@
             .hero-help { display: block; }
             .app-foot .btn { height: 60px; }
         }
+
+        /* ══════════════════════ Eye candy & Continue watching ══════════════════════ */
+        .hstat { position: relative; }
+        .hstat-ic {
+            position: absolute; top: 11px; right: 11px; width: 30px; height: 30px; border-radius: 10px;
+            display: grid; place-items: center; color: var(--accent);
+            background: color-mix(in srgb, var(--surface) 72%, transparent);
+            box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 80%, transparent);
+        }
+        .hstat:nth-child(2) .hstat-ic { color: var(--good); }
+        .hstat:nth-child(3) .hstat-ic { color: var(--warn); }
+        .hstat-ic .ic { width: 17px; height: 17px; vertical-align: 0; }
+        .hstat-label { padding-right: 34px; }
+        .hstat-value { font-variant-numeric: tabular-nums; }
+        @media (max-width: 520px) {
+            .hstat-ic { display: none; }
+            .hstat-label { padding-right: 0; }
+        }
+
+        .hero-panel { position: relative; }
+        .hero-panel::after {
+            content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+            background: radial-gradient(260px 120px at 92% -8%, color-mix(in srgb, var(--accent-2) 34%, transparent), transparent 70%);
+        }
+
+        .continue-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+        .continue-card {
+            display: flex; align-items: stretch; gap: 16px; padding: 12px; min-width: 0;
+            background: var(--surface); border: 1.5px solid var(--border); border-radius: 24px;
+            box-shadow: var(--shadow-md); text-align: left;
+            transition: transform var(--med), border-color var(--med), box-shadow var(--med);
+            animation: suite-fade-up .4s var(--ease) both;
+        }
+        .continue-card:hover { transform: translateY(-4px); border-color: var(--accent-border); box-shadow: var(--shadow-lg); }
+        .continue-art {
+            position: relative; width: 112px; min-height: 92px; flex: none; border-radius: 16px; overflow: hidden; isolation: isolate;
+            display: grid; place-items: center;
+        }
+        .continue-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .08), rgba(0, 0, 0, .38)); }
+        .continue-initial {
+            position: absolute; right: -6px; top: -22px; font-family: var(--font-display); font-size: 104px; font-weight: 860;
+            line-height: 1; letter-spacing: -.08em; color: rgba(255, 255, 255, .16); user-select: none;
+        }
+        .continue-orb {
+            position: relative; z-index: 2; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+            background: rgba(255, 255, 255, .96); color: var(--accent); box-shadow: 0 10px 24px rgba(0, 0, 0, .4);
+            transition: transform var(--med);
+        }
+        .continue-orb .ic { width: 20px; height: 20px; margin-left: 2px; vertical-align: 0; }
+        .continue-orb .ic path { fill: currentColor; }
+        .continue-card:hover .continue-orb { transform: scale(1.12); }
+        .continue-body { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 5px; padding-right: 8px; }
+        .continue-title {
+            font-family: var(--font-display); font-size: 19px; font-weight: 840; letter-spacing: -.02em; line-height: 1.2;
+            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+        }
+        .continue-meta { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 13.5px; font-weight: 620; color: var(--text-2); font-variant-numeric: tabular-nums; }
+        .continue-meta .dot { width: 3px; height: 3px; border-radius: 50%; background: var(--muted); display: inline-block; }
+        .continue-bar { display: block; height: 7px; margin-top: 5px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+        .continue-bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--accent-2)); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 55%, transparent); }
+        .feature-top .badge .ic { width: 14px; height: 14px; vertical-align: 0; }
+        @media (max-width: 820px) {
+            .continue-grid { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 520px) {
+            .continue-art { width: 92px; min-height: 84px; }
+            .continue-title { font-size: 17.5px; }
+        }
     </style>
 </head>
 <body>
@@ -302,7 +378,7 @@
 <main class="page hub-page">
     <section class="hero">
         <div class="hero-copy">
-            <div class="eyebrow"><i data-ic="sparkles"></i> Movie night, sorted</div>
+            <div class="eyebrow"><i data-ic="sparkles"></i> <span id="heroGreet">Movie night, sorted</span></div>
             <h1 class="hero-title">Find a movie.<br><span class="grad">Press play.</span></h1>
             <p class="hero-sub">We find the best copy, start it playing, and put big, clear subtitles on the screen for you.</p>
             <div class="hero-cta">
@@ -327,22 +403,35 @@
             </div>
             <div class="hero-stats">
                 <div class="hstat">
+                    <span class="hstat-ic" aria-hidden="true"><i data-ic="film"></i></span>
                     <div class="hstat-label">Movies</div>
                     <div class="hstat-value" id="statLib">—</div>
                     <div class="hstat-sub" id="statLibSub">ready to watch</div>
                 </div>
                 <div class="hstat">
+                    <span class="hstat-ic" aria-hidden="true"><i data-ic="download"></i></span>
                     <div class="hstat-label">Downloading</div>
                     <div class="hstat-value" id="statDl">—</div>
                     <div class="hstat-sub" id="statDlSub">right now</div>
                 </div>
                 <div class="hstat">
+                    <span class="hstat-ic" aria-hidden="true"><i data-ic="hardDrive"></i></span>
                     <div class="hstat-label">Storage</div>
                     <div class="hstat-value" id="statSize">—</div>
                     <div class="hstat-sub" id="statSizeSub">in your library</div>
                 </div>
             </div>
         </aside>
+    </section>
+
+    <section id="continueSection" class="hidden" aria-label="Continue watching">
+        <div class="section-head">
+            <div>
+                <h2 class="section-title">Continue watching</h2>
+                <p class="section-sub">Pick up right where you left off.</p>
+            </div>
+        </div>
+        <div class="continue-grid" id="continueGrid"></div>
     </section>
 
     <section id="recentSection" class="hidden" aria-label="Recently added">
@@ -509,11 +598,16 @@
         const title = info.title || e.name;
         const initial = (title.match(/[a-z0-9]/i) || [' '])[0].toUpperCase();
         const art = Suite.posterArt(title + '|' + (info.year || ''));
-        host.innerHTML = `<a class="feature-art" href="${U.cinema}?play=${encodeURIComponent(e.id)}" style="${art.style}" aria-label="Play ${esc(title)}">
+        const pr = Suite.progress.get('lib:' + e.id);
+        const resume = Suite.progress.isInProgress(pr, 8);
+        const lead = resume
+            ? `<span class="badge badge-accent"><i data-ic="history"></i> Resume · ${esc(Suite.fmtClock(pr.t))}</span>`
+            : `<span class="badge badge-accent">Latest</span>`;
+        host.innerHTML = `<a class="feature-art" href="${U.cinema}?play=${encodeURIComponent(e.id)}" style="${art.style}" aria-label="${resume ? 'Resume' : 'Play'} ${esc(title)}">
             <div class="feature-mono" aria-hidden="true">${esc(initial)}</div>
             <div class="feature-shade"></div>
             <div class="feature-top">
-                <span class="badge badge-accent">Latest</span>
+                ${lead}
                 ${info.quality ? `<span class="badge">${esc(info.quality)}</span>` : ''}
                 ${info.codec ? `<span class="badge">${esc(info.codec)}</span>` : ''}
             </div>
@@ -544,19 +638,80 @@
             const title = info.title || e.name;
             const initial = (title.match(/[a-z0-9]/i) || [' '])[0].toUpperCase();
             const art = Suite.posterArt(title + '|' + (info.year || ''));
-            return `<a class="recent-card" href="${U.cinema}?play=${encodeURIComponent(e.id)}" style="animation-delay:${Math.min(i * 55, 220)}ms" aria-label="Play ${esc(title)}">
+            const pr = Suite.progress.get('lib:' + e.id);
+            const resume = Suite.progress.isInProgress(pr, 8);
+            const pct = resume ? Math.max(3, Math.min(100, Math.round(Suite.progress.ratio(pr) * 100))) : 0;
+            return `<a class="recent-card" href="${U.cinema}?play=${encodeURIComponent(e.id)}" style="animation-delay:${Math.min(i * 55, 220)}ms" aria-label="${resume ? `Resume ${esc(title)} at ${esc(Suite.fmtClock(pr.t))}` : `Play ${esc(title)}`}">
                 <span class="recent-art" style="${art.style}">
                     <span class="poster-mono" aria-hidden="true">${esc(initial)}</span>
                     ${info.quality ? `<span class="badge badge-accent recent-badge">${esc(info.quality)}</span>` : ''}
+                    ${resume ? `<span class="recent-resume"><i data-ic="history"></i> ${esc(Suite.fmtClock(pr.t))}</span>` : ''}
                     <span class="play-orb"><i data-ic="play"></i></span>
                     <span class="recent-info">
                         <span class="recent-title">${esc(title)}</span>
-                        <span class="recent-meta">${metaBits(info, e.size)}</span>
+                        <span class="recent-meta">${resume ? 'Resume' : metaBits(info, e.size)}</span>
                     </span>
+                    ${resume ? `<span class="recent-progress" aria-hidden="true"><i style="width:${pct}%"></i></span>` : ''}
                 </span>
             </a>`;
         }).join('');
         Suite.hydrateIcons(grid);
+    }
+
+    /* ── Continue watching (reads local resume positions written by the Movies player) ── */
+    function renderContinue(stats) {
+        const sec = $('continueSection');
+        const grid = $('continueGrid');
+        if (!sec || !grid) return;
+        const c = stats && stats.cinema;
+        if (!c || !c.ok) { sec.classList.add('hidden'); grid.innerHTML = ''; return; }
+        const items = (stats.recent || []).map(e => {
+            const p = Suite.progress.get('lib:' + e.id);
+            return p && Suite.progress.isInProgress(p, 8) ? { e, p } : null;
+        }).filter(Boolean).sort((a, b) => (b.p.at || 0) - (a.p.at || 0)).slice(0, 4);
+        if (!items.length) { sec.classList.add('hidden'); grid.innerHTML = ''; return; }
+        sec.classList.remove('hidden');
+        grid.innerHTML = items.map(({ e, p }, i) => {
+            const info = Suite.parseMediaName(e.name);
+            const title = info.title || e.name;
+            const initial = (title.match(/[a-z0-9]/i) || [' '])[0].toUpperCase();
+            const art = Suite.posterArt(title + '|' + (info.year || ''));
+            const pct = Math.max(2, Math.min(100, Math.round(Suite.progress.ratio(p) * 100)));
+            const left = Math.max(0, p.d - p.t);
+            return `<a class="continue-card" href="${U.cinema}?play=${encodeURIComponent(e.id)}" style="animation-delay:${i * 60}ms" aria-label="Resume ${esc(title)} at ${esc(Suite.fmtClock(p.t))}">
+                <span class="continue-art" style="${art.style}">
+                    <span class="continue-initial" aria-hidden="true">${esc(initial)}</span>
+                    <span class="continue-orb"><i data-ic="play"></i></span>
+                </span>
+                <span class="continue-body">
+                    <span class="continue-title">${esc(title)}</span>
+                    <span class="continue-meta">${esc(Suite.fmtClock(p.t))} watched <span class="dot"></span> ${esc(Suite.fmtClock(left))} left</span>
+                    <span class="continue-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>
+                </span>
+            </a>`;
+        }).join('');
+        Suite.hydrateIcons(grid);
+    }
+
+    /* ── Friendly count-up for the stat tiles ────────────────────────────── */
+    const lastNums = {};
+    function countTo(el, to) {
+        if (!el) return;
+        const key = el.id;
+        const from = Number.isFinite(lastNums[key]) ? lastNums[key] : to;
+        lastNums[key] = to;
+        cancelAnimationFrame(el._raf || 0);
+        if (from === to) { el.textContent = String(to); return; }
+        const t0 = performance.now();
+        const dur = 480;
+        const step = (now) => {
+            const k = Math.min(1, (now - t0) / dur);
+            const eased = 1 - Math.pow(1 - k, 3);
+            el.textContent = String(Math.round(from + (to - from) * eased));
+            if (k < 1) el._raf = requestAnimationFrame(step);
+        };
+        el.textContent = String(from);
+        el._raf = requestAnimationFrame(step);
     }
 
     function renderStats(stats) {
@@ -565,9 +720,9 @@
         const dlCount = $('statDl'), dlSub = $('statDlSub');
         const sizeEl = $('statSize'), sizeSub = $('statSizeSub');
         if (c.ok) {
-            libCount.textContent = String(c.libraryCount);
+            countTo(libCount, c.libraryCount);
             libSub.textContent = c.libraryCount === 1 ? 'ready to watch' : 'ready to watch';
-            dlCount.textContent = String(c.activeDownloads);
+            countTo(dlCount, c.activeDownloads);
             dlSub.textContent = c.activeDownloads ? 'in progress' : 'all done';
             sizeEl.textContent = Suite.fmtBytes(c.librarySize);
             sizeEl.title = c.librarySize + ' bytes';
@@ -581,6 +736,7 @@
         setStatus($('cinemaStatus'), c.ok ? 'ok' : 'down', c.ok ? 'Online' : 'Offline');
         setStatus($('finderStatus'), stats.finder.ok ? 'ok' : 'down', stats.finder.ok ? 'Online' : 'Offline');
         renderHeroFeature(stats);
+        renderContinue(stats);
         renderRecent(stats);
     }
 
@@ -598,10 +754,26 @@
         } finally { loading = false; }
     }
 
+    /* ── Time-of-day greeting in the eyebrow ─────────────────────────────── */
+    (function greet() {
+        const h = new Date().getHours();
+        const el = $('heroGreet');
+        if (!el) return;
+        el.textContent = h < 5 ? 'Late night? Movie night, sorted'
+            : h < 12 ? 'Good morning — movie night, sorted'
+            : h < 17 ? 'Good afternoon — movie night, sorted'
+            : 'Good evening — movie night, sorted';
+    })();
+
     Suite.onReady(() => {
         loadStats();
         setInterval(loadStats, 8000);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) loadStats(); });
+        // Resume positions are written by the Movies player in another tab/tab history.
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'suite-watch-progress' && window.__hubStats) renderStats(window.__hubStats);
+        });
+        window.addEventListener('pageshow', (e) => { if (e.persisted) loadStats(); });
     });
 })();
 </script>

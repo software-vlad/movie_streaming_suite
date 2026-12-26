@@ -94,6 +94,63 @@
         }
         .g-chip:focus-visible { outline: none; box-shadow: var(--ring); }
 
+        /* ══════════════════════ Top 10 today strip ══════════════════════ */
+        .g-top { margin: 0 0 26px; }
+        .g-top[hidden] { display: none; }
+        .g-top-head { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin-bottom: 14px; }
+        .g-top-flame {
+            width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none;
+            color: #fff; background: linear-gradient(150deg, #FFB347, var(--accent));
+            box-shadow: 0 3px 0 var(--accent-edge), 0 10px 18px -10px rgba(200, 55, 30, .7);
+        }
+        .g-top-flame .ic { width: 20px; height: 20px; vertical-align: 0; }
+        .g-top-title { font-family: var(--font-display); font-size: clamp(23px, 2.2vw, 28px); font-weight: 870; letter-spacing: -.03em; line-height: 1.1; display: flex; align-items: center; gap: 9px; }
+        .g-top-title em { font-style: normal; background: linear-gradient(96deg, var(--accent), #FF9838); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .g-top-sub { color: var(--text-2); font-size: 15px; font-weight: 560; margin-left: auto; }
+        .g-top-row {
+            display: flex; align-items: flex-end; gap: 6px; overflow-x: auto; overflow-y: hidden;
+            padding: 6px 4px 14px; margin: 0 -4px; scroll-snap-type: x proximity;
+            scrollbar-width: none; -webkit-overflow-scrolling: touch;
+        }
+        .g-top-row::-webkit-scrollbar { display: none; }
+        .g-top-card { display: flex; align-items: flex-end; gap: 4px; flex: none; scroll-snap-align: start; }
+        .g-top-rank {
+            font-family: var(--font-display); font-size: 92px; font-weight: 900; line-height: .78; letter-spacing: -.09em;
+            padding: 0 0 52px 2px; user-select: none;
+            background: linear-gradient(180deg, var(--accent-2) 0%, var(--accent) 92%);
+            -webkit-background-clip: text; background-clip: text; color: transparent;
+            filter: drop-shadow(0 4px 8px color-mix(in srgb, var(--accent) 24%, transparent));
+        }
+        .g-top-card:last-child .g-top-rank { font-size: 74px; letter-spacing: -.11em; padding-right: 4px; }
+        .g-top-body { width: 132px; }
+        .g-top-poster {
+            position: relative; display: block; width: 132px; aspect-ratio: 2 / 3; padding: 0; border-radius: 18px; overflow: hidden;
+            border: 1.5px solid var(--border); background: linear-gradient(160deg, #7A3A26, #2A1510); cursor: pointer; isolation: isolate;
+            box-shadow: var(--shadow-md); transition: transform var(--med), box-shadow var(--med), border-color var(--med);
+        }
+        .g-top-card:hover .g-top-poster { transform: translateY(-4px) scale(1.015); border-color: var(--accent-border); box-shadow: var(--shadow-lg); }
+        .g-top-poster .g-top-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+        .g-top-poster .g-fallback { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-display); font-size: 74px; font-weight: 880; color: rgba(255, 255, 255, .28); }
+        .g-top-poster::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 52%, rgba(0, 0, 0, .5) 100%); pointer-events: none; }
+        .g-top-play {
+            position: absolute; right: 9px; bottom: 9px; z-index: 2; width: 38px; height: 38px; border-radius: 50%;
+            display: grid; place-items: center; background: rgba(255, 255, 255, .95); color: var(--accent);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, .4); transition: transform var(--med);
+        }
+        .g-top-play .ic { width: 16px; height: 16px; margin-left: 2px; vertical-align: 0; }
+        .g-top-play .ic path { fill: currentColor; }
+        .g-top-card:hover .g-top-play { transform: scale(1.12); }
+        .g-top-name { margin-top: 9px; font-family: var(--font-display); font-size: 15.5px; font-weight: 830; letter-spacing: -.015em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .g-top-meta { margin-top: 3px; font-size: 12.5px; font-weight: 620; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .g-top-meta .star { color: var(--accent); margin-right: 2px; }
+        @media (max-width: 640px) {
+            .g-top-sub { margin-left: 0; flex-basis: 100%; }
+            .g-top-row { gap: 2px; }
+            .g-top-body, .g-top-poster { width: 118px; }
+            .g-top-rank { font-size: 80px; padding-bottom: 48px; }
+            .g-top-card:last-child .g-top-rank { font-size: 64px; }
+        }
+
         /* ══════════════════════ Poster grid ══════════════════════ */
         .g-grid {
             display: grid; grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)); gap: 22px;
@@ -410,6 +467,14 @@
             </div>
             <div class="g-genres" id="gGenres" role="group" aria-label="Genre"></div>
         </div>
+        <section class="g-top" id="gTop" aria-label="Top 10 today" hidden>
+            <div class="g-top-head">
+                <span class="g-top-flame" aria-hidden="true"><i data-ic="flame"></i></span>
+                <div class="g-top-title">Top 10 <em>today</em></div>
+                <div class="g-top-sub">The titles everyone is watching right now</div>
+            </div>
+            <div class="g-top-row" id="gTopRow"></div>
+        </section>
         <div class="g-grid" id="gGrid" aria-live="polite"></div>
         <div class="g-more-wrap">
             <button class="btn btn-soft btn-lg" id="gMore" type="button" hidden><i data-ic="chevronDown"></i><span>Show more</span></button>
@@ -560,18 +625,54 @@
 
     function renderGrid() {
         const grid = $('gGrid');
-        if (!state.browse.length) { grid.innerHTML = ''; return; }
+        if (!state.browse.length) { grid.innerHTML = ''; renderTop(); return; }
         const list = sortedBrowse();
         list.forEach(it => state.byId.set(it.id, it));
         grid.innerHTML = list.map(cardHtml).join('');
         Suite.hydrateIcons(grid);
+        renderTop();
+    }
+
+    /* Top 10 strip: a horizontal shelf of the most popular titles, shown only on the
+       default "Popular / All" view and never duplicated inside the main grid. */
+    function renderTop() {
+        const sec = $('gTop'), row = $('gTopRow');
+        if (!sec || !row) return;
+        const show = state.mode === 'browse' && !state.genre && state.sort === 'popular' && state.browse.length >= 3 && !state.error;
+        if (!show) { sec.hidden = true; row.innerHTML = ''; return; }
+        const list = state.browse.slice(0, 10);
+        list.forEach(it => state.byId.set(it.id, it));
+        row.innerHTML = list.map((it, i) => {
+            const name = it.name || 'Untitled';
+            const poster = it.poster || '';
+            const rating = Number.isFinite(it.rating) && it.rating > 0 ? `<span class="star">★</span>${it.rating.toFixed(1)}` : '';
+            const meta = (it.year ? esc(it.year) + ' · ' : '') + rating;
+            return `<article class="g-top-card">
+                <span class="g-top-rank" aria-hidden="true">${i + 1}</span>
+                <div class="g-top-body">
+                    <button class="g-top-poster" type="button" data-open="${esc(it.id)}" aria-label="Open ${esc(name)}${it.year ? ' (' + esc(it.year) + ')' : ''}">
+                        <span class="g-fallback" aria-hidden="true">${esc(initialOf(name))}</span>
+                        ${poster ? `<img class="g-top-img" src="${esc(poster)}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">` : ''}
+                        <span class="g-top-play" aria-hidden="true"><i data-ic="play"></i></span>
+                    </button>
+                    <div class="g-top-name" title="${esc(name)}">${esc(name)}</div>
+                    <div class="g-top-meta">${meta}</div>
+                </div>
+            </article>`;
+        }).join('');
+        sec.hidden = false;
+        Suite.hydrateIcons(row);
     }
 
     function renderGridSkeleton(n) {
+        const t = $('gTop');
+        if (t) { t.hidden = true; $('gTopRow').innerHTML = ''; }
         $('gGrid').innerHTML = skeletonCards(n || 18);
     }
 
     function renderGridError() {
+        const t = $('gTop');
+        if (t) { t.hidden = true; $('gTopRow').innerHTML = ''; }
         $('gGrid').innerHTML = stateHtml({
             title: 'Couldn’t load the gallery',
             text: 'The movie database is not answering right now. Check your internet connection, then try again.',
@@ -643,6 +744,7 @@
                     button: 'Refresh', retry: 'browse'
                 });
                 Suite.hydrateIcons($('gGrid'));
+                renderTop();
             } else {
                 renderGrid();
             }
@@ -995,6 +1097,7 @@
         if (e.target.closest('[data-retry]')) { loadCatalog(true); return; }
         openFromGrid(e);
     });
+    $('gTopRow').addEventListener('click', openFromGrid);
     $('gSearchGrid').addEventListener('click', (e) => {
         const retry = e.target.closest('[data-retry]');
         if (retry) {

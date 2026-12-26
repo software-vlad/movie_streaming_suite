@@ -232,7 +232,7 @@ async function buildStats() {
   const recent = library
     .slice()
     .sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0))
-    .slice(0, 8)
+    .slice(0, 16)
     .map(e => ({ id: e.id, name: e.name, size: e.size || 0, addedAt: e.addedAt || 0 }));
 
   const active = torrents.filter(t => (t.progress ?? 0) < 1);

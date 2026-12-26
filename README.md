@@ -25,6 +25,7 @@ A legacy copy of each lives in `backup_v1/` (reference only). The redesigned UI 
 Open **Gallery** in the top bar (`/gallery/`):
 
 - **Browse** popular movies in a poster grid with **Popular / Top rated / Newest** sorting, genre chips (Action, Comedy, Drama, Horror, Sci-Fi, Thriller, Animation, Romance, Family) and **Show more**.
+- **Top 10 today** — a ranked horizontal poster shelf with big numerals sits above the grid on the default Popular / All view (hidden for searches, genres and other sorts).
 - **Search** any title from the big search box (or press `/`).
 - **Tap a poster** → a detail view opens with the backdrop, poster, rating, runtime, genres, description, cast and director, and **automatically searches every provider for the best copies** (using the movie's IMDB id).
 - Copies are ranked best-first. **Instant play** (ON by default, remembered in `localStorage`) shows a short countdown on the best copy and then opens Movies with the magnet and `autoplay=1`. Copies with zero seeders are never auto-played.
@@ -38,6 +39,15 @@ Metadata comes from **Cinemeta** (free, no API key) through the Hub's cached pro
 - `GET /api/gallery/meta?id=tt…` — full details for one movie.
 
 Poster and backdrop art is served from `images.metahub.space`; missing art falls back to a warm gradient with the movie's initial.
+
+---
+
+## Watch progress & UI polish
+
+- **Resume playback:** the Movies player remembers where you stopped (saved locally in `suite-watch-progress` every ~2.5 s, on pause, on seek and on close; cleared when you finish, restart from the beginning, or reach the last 12 seconds).
+- **Resume Movie:** in-progress library cards show a `Resume · 5:24` badge, a progress bar along the bottom of the poster, and the big button becomes **Resume Movie**. Opening that title resumes at the saved spot with a short “Resuming at 5:24” toast.
+- **Continue watching on Home:** the Hub home page adds a Continue watching shelf (up to four in-progress titles, most recent first) above Recently added, using the same local progress. The hero and Recently added cards also show resume badges and progress bars, and update live across tabs.
+- **Little extras:** soft animated ambient background, a sticky top bar that gains a shadow once you scroll, a back-to-top button after scrolling, count-up animated stat tiles with icons on Home, and toasts with a visible countdown bar.
 
 ---
 
