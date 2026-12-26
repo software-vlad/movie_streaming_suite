@@ -1,313 +1,1124 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TorrentFinder v4.0</title>
-<link href="https://fonts.googleapis.com/css2?family=YouTube+Sans:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
-<style>
-* { margin: 0; padding: 0; box-sizing: border-box; }
-html { font-size: 17px; }
-body { font-family: 'YouTube Sans', sans-serif; background: #ffffff; color: #0f0f0f; min-height: 100vh; line-height: 1.5; padding: 20px 24px; }
-header { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px 0 20px; border-bottom: 1px solid #e0e0e0; margin-bottom: 20px; }
-.logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.5rem; color: #ff0000; text-decoration: none; font-family: 'JetBrains Mono', monospace; }
-.logo-img { width: 32px; height: 32px; background: #ff0000; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; }
-nav { display: flex; gap: 10px; flex-wrap: wrap; }
-.nav-btn { display: inline-flex; align-items: center; gap: 6px; padding: 12px 22px; border-radius: 8px; border: 1px solid #e0e0e0; background: #f1f1f1; color: #0f0f0f; font-size: 1.1rem; font-weight: 600; text-decoration: none; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
-.nav-btn:hover { background: #e0e0e0; border-color: #ff0000; color: #ff0000; }
-.nav-btn.active { background: #ff0000; color: #fff; border-color: #ff0000; }
-.theme-switcher { display: flex; gap: 6px; margin-top: 8px; }
-.theme-chip { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #e0e0e0; cursor: pointer; transition: all 0.15s ease; }
-.theme-chip.active { border-color: #ff0000; transform: scale(1.15); }
-.theme-chip.light-red { background: #ffffff; }
-.theme-chip.dark { background: #0f0f0f; }
-.theme-chip.redblack { background: #110000; }
-.theme-chip.cream { background: #fffbf0; }
-main { max-width: 1200px; margin: 0 auto; }
-h1 { font-size: clamp(2rem, 5vw, 2.8rem); margin-bottom: 8px; }
-h1 span { color: #ff0000; }
-p.subtitle { color: #5f6368; margin-bottom: 24px; font-size: 1rem; }
-.quick-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
-.tag-pill { display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px; border-radius: 8px; background: #f1f1f1; border: 1px solid #e0e0e0; color: #0f0f0f; font-size: 1rem; font-weight: 600; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
-.tag-pill:hover { background: #e0e0e0; border-color: #ff0000; color: #ff0000; }
-.search-box { display: flex; gap: 10px; margin-bottom: 24px; flex-wrap: wrap; }
-.search-box input { flex: 2; min-width: 200px; font-size: 1.1rem; padding: 14px 16px; border: 1px solid #e0e0e0; border-radius: 8px; background: #f9f9f9; color: #0f0f0f; font-family: inherit; }
-.search-box input:focus { outline: none; border-color: #ff0000; }
-.btn { font-size: 1.15rem; padding: 14px 28px; border-radius: 8px; border: none; cursor: pointer; font-family: inherit; font-weight: 600; transition: all 0.15s ease; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-.btn-primary { background: #ff0000; color: #fff; }
-.btn-primary:hover { background: #cc0000; }
-.btn-ghost { background: #f1f1f1; color: #0f0f0f; border: 1px solid #e0e0e0; }
-.btn-ghost:hover { background: #e0e0e0; border-color: #ff0000; color: #ff0000; }
-.btn-watch { background: #ff0000; color: #fff; font-weight: 700; }
-.btn-watch:hover { background: #cc0000; }
-.btn-sm { font-size: 1rem; padding: 10px 20px; }
-.loader { display: none; flex-direction: column; align-items: center; gap: 12px; padding: 40px; text-align: center; }
-.spinner { width: 32px; height: 32px; border: 3px solid #e0e0e0; border-top: 3px solid #ff0000; border-radius: 50%; animation: spin 0.8s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-.controls-bar { display: none; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
-.results-count { font-size: 1.1rem; font-weight: 600; color: #5f6368; font-family: 'JetBrains Mono', monospace; }
-.filter-tab { font-size: 1rem; padding: 8px 16px; border-radius: 6px; border: 1px solid #e0e0e0; background: #f9f9f9; color: #0f0f0f; cursor: pointer; font-family: inherit; transition: all 0.15s ease; }
-.filter-tab:hover { background: #e0e0e0; }
-.filter-tab.active { background: #ff0000; color: #fff; border-color: #ff0000; }
-.browse-grid { display: none; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; margin: 24px 0; }
-.browse-card { background: #f9f9f9; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden; transition: all 0.2s ease; }
-.browse-card:hover { border-color: #ff0000; transform: translateY(-2px); }
-.browse-poster { width: 100%; height: 300px; background: #f1f1f1; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 4rem; }
-.browse-poster img { width: 100%; height: 100%; object-fit: cover; }
-.browse-title { font-size: 1.2rem; font-weight: 700; padding: 14px 18px 4px; }
-.browse-meta { font-size: 1rem; color: #5f6368; padding: 0 18px 14px; }
-.results-list { display: flex; flex-direction: column; gap: 12px; }
-.card { background: #f9f9f9; border: 1px solid #e0e0e0; border-radius: 8px; padding: 18px 22px; display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: center; transition: all 0.2s ease; }
-.card:hover { border-color: #ff0000; }
-.card-info { min-width: 0; }
-.card-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card-meta { display: flex; gap: 8px; flex-wrap: wrap; }
-.badge { font-size: 0.9rem; padding: 4px 10px; border-radius: 6px; background: #e0e0e0; color: #5f6368; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
-.badge.score-pill { background: #ffe8e8; color: #cc0000; }
-.card-actions { display: flex; gap: 8px; flex-shrink: 0; }
-.btn-copy { background: #f1f1f1; color: #0f0f0f; border: 1px solid #e0e0e0; font-weight: 600; }
-.btn-copy:hover { background: #e0e0e0; border-color: #ff0000; }
-.btn-launch { background: #ff0000; color: #fff; font-weight: 700; }
-.btn-launch:hover { background: #cc0000; }
-.toast { display: none; position: fixed; top: 24px; left: 50%; transform: translateX(-50%); background: #0f0f0f; color: #fff; padding: 12px 24px; border-radius: 8px; font-weight: 600; z-index: 1000; font-size: 1.1rem; }
-@media (max-width: 768px) { main { padding: 1rem; } .search-box { flex-direction: column; } .card { grid-template-columns: 1fr; } .card-actions { width: 100%; justify-content: space-between; } }
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Find a Movie — Movie Night</title>
+    <meta name="description" content="Find a movie. We check several sources and put the best copies first.">
+    <link rel="icon" href="/shared/favicon.svg" type="image/svg+xml">
+    <script>try { document.documentElement.setAttribute('data-theme', localStorage.getItem('suite-theme') || 'light'); } catch (e) {}</script>
+    <link rel="stylesheet" href="/shared/suite.css">
+    <style>
+        /* ══════════════════════ Page frame ══════════════════════ */
+        .finder-page { padding-top: 26px; padding-bottom: 12px; }
+        .finder-page > section { margin-top: 22px; }
+
+        /* ══════════════════════ Hero / search ══════════════════════ */
+        .f-hero {
+            position: relative; overflow: hidden; border-radius: 28px;
+            padding: clamp(22px, 3.6vw, 44px);
+            border: 1px solid var(--border); box-shadow: var(--shadow-md);
+            background:
+                radial-gradient(760px 360px at 100% 0%, var(--accent-soft), transparent 62%),
+                radial-gradient(620px 320px at 0% 100%, var(--info-soft), transparent 60%),
+                linear-gradient(180deg, rgba(255, 255, 255, .03), transparent 46%),
+                var(--surface);
+        }
+        .f-hero::before {
+            content: ''; position: absolute; right: -90px; top: -110px; width: 320px; height: 320px;
+            border-radius: 50%; border: 1px solid var(--border); opacity: .55; pointer-events: none;
+        }
+        .f-hero::after {
+            content: ''; position: absolute; right: -20px; top: -40px; width: 180px; height: 180px;
+            border-radius: 50%; border: 1px dashed var(--border); opacity: .5; pointer-events: none;
+        }
+        .f-title {
+            font-family: var(--font-display); font-size: clamp(31px, 4.4vw, 54px);
+            line-height: 1.04; letter-spacing: -.04em; font-weight: 840;
+            margin: 14px 0 14px; position: relative; z-index: 1;
+        }
+        .f-title .grad {
+            background: linear-gradient(100deg, var(--accent) 6%, var(--accent-2) 96%);
+            -webkit-background-clip: text; background-clip: text; color: transparent;
+        }
+        .f-sub {
+            color: var(--text-2); font-size: clamp(14px, 1.25vw, 16px); line-height: 1.6;
+            max-width: 640px; margin: 0 0 24px; position: relative; z-index: 1;
+        }
+        .f-search { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; position: relative; z-index: 1; }
+        .f-input-wrap {
+            position: relative; flex: 1 1 320px; display: flex; align-items: center; height: 54px;
+            border-radius: 15px; border: 1px solid var(--border-strong); background: var(--surface-2);
+            transition: border-color var(--fast), box-shadow var(--fast), background var(--fast);
+        }
+        .f-input-wrap:focus-within { border-color: var(--accent-border); box-shadow: var(--ring); background: var(--surface); }
+        .f-input-wrap > .ic { width: 20px; height: 20px; margin-left: 16px; color: var(--muted); flex: none; vertical-align: 0; }
+        .f-input-wrap:focus-within > .ic { color: var(--accent); }
+        .f-input {
+            flex: 1; min-width: 0; height: 100%; background: transparent; border: none; outline: none;
+            font-size: 16px; font-weight: 560; padding: 0 10px 0 12px; color: var(--text);
+        }
+        .f-input::placeholder { color: var(--muted); font-weight: 500; }
+        .f-input-wrap kbd {
+            font-family: var(--mono); font-size: 11px; color: var(--muted); border: 1px solid var(--border);
+            background: var(--surface); border-radius: 6px; padding: 2px 7px; margin-right: 10px; flex: none;
+        }
+        .f-input-wrap:focus-within kbd, .f-input-wrap.has-value kbd { display: none; }
+        .f-clear {
+            width: 30px; height: 30px; margin-right: 9px; border-radius: 9px; flex: none;
+            display: grid; place-items: center; color: var(--muted); transition: background var(--fast), color var(--fast);
+        }
+        .f-clear .ic { width: 15px; height: 15px; vertical-align: 0; }
+        .f-clear:hover { background: var(--surface-3); color: var(--text); }
+        .f-search .btn { height: 54px; border-radius: 15px; padding: 0 22px; font-size: 15px; }
+        .f-search .btn .ic { width: 17px; height: 17px; }
+
+        .f-quick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 16px; position: relative; z-index: 1; }
+        .f-quick-label {
+            font-size: 11px; font-weight: 750; letter-spacing: .09em; text-transform: uppercase;
+            color: var(--muted); margin-right: 2px;
+        }
+        .f-quick .chip { height: 32px; padding: 0 12px; font-size: 12.5px; gap: 6px; background: transparent; }
+        .f-quick .chip:hover { background: var(--surface-2); }
+        .f-quick .chip .ic { width: 13px; height: 13px; }
+        .f-quick-sep { width: 1px; height: 18px; background: var(--border-strong); margin: 0 4px; }
+
+        .f-sources {
+            display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap;
+            margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border);
+            position: relative; z-index: 1;
+        }
+        .f-sources-label {
+            font-size: 11px; font-weight: 750; letter-spacing: .09em; text-transform: uppercase;
+            color: var(--muted); margin-right: 4px;
+        }
+        .f-source {
+            display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px;
+            border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border);
+            font-size: 12.5px; font-weight: 620; color: var(--text-2); white-space: nowrap;
+        }
+        .f-sources-note {
+            margin-left: auto; font-size: 12px; color: var(--muted);
+            display: inline-flex; align-items: center; gap: 6px;
+        }
+        .f-sources-note .ic { width: 13px; height: 13px; vertical-align: 0; color: var(--warn); }
+
+        /* Compact hero while results are on screen */
+        .finder-page.compact .f-hero { padding: 18px 22px; border-radius: 22px; }
+        .finder-page.compact .f-intro { display: none; }
+        .finder-page.compact .f-hero::before, .finder-page.compact .f-hero::after { display: none; }
+        .finder-page.compact .f-sources { display: none; }
+        .finder-page.compact .f-quick { margin-top: 12px; }
+        .finder-page.compact .f-search .btn, .finder-page.compact .f-input-wrap { height: 48px; }
+        .finder-page.compact > section { margin-top: 18px; }
+
+        .f-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); display: inline-block; flex: none; }
+        .f-dot.tpb { background: var(--good); }
+        .f-dot.yts { background: var(--warn); }
+        .f-dot.solid { background: var(--info); }
+        .f-dot.seed { background: var(--good); }
+        .f-dot.leech { background: var(--info); }
+
+        /* ══════════════════════ Toolbar ══════════════════════ */
+        .f-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 14px; }
+        .f-toolbar-info { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; min-width: 0; }
+        .f-count { font-family: var(--font-display); font-size: 19px; font-weight: 760; letter-spacing: -.02em; }
+        .f-count em { font-style: normal; color: var(--accent); }
+        .f-count-sub { color: var(--muted); font-size: 12.5px; }
+        .f-toolbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 3px; gap: 2px; }
+        .seg button {
+            height: 30px; padding: 0 12px; border-radius: 9px; font-size: 12.5px; font-weight: 640;
+            color: var(--text-2); white-space: nowrap; transition: background var(--fast), color var(--fast);
+        }
+        .seg button:hover { color: var(--text); }
+        .seg button.active { background: var(--surface-3); color: var(--text); box-shadow: var(--shadow-sm); }
+        .f-toolbar-actions .select-sm { width: auto; min-width: 132px; background-color: var(--surface-2); }
+
+        /* ══════════════════════ Result cards ══════════════════════ */
+        .f-list { display: flex; flex-direction: column; gap: 10px; }
+        .r-card {
+            display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 14px; align-items: start;
+            padding: 16px 18px; border-radius: 18px; background: var(--surface); border: 1px solid var(--border);
+            box-shadow: var(--shadow-sm);
+            transition: border-color var(--fast), transform var(--fast), box-shadow var(--fast);
+            animation: suite-fade-up .32s var(--ease) both;
+        }
+        .r-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-md); transform: translateY(-1px); }
+        .r-card.best { border-color: var(--accent-border); box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-md); }
+        .r-rank {
+            height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--surface-2);
+            border: 1px solid var(--border); font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--muted);
+        }
+        .r-card.top .r-rank { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+        .r-main { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+        .r-title-row { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; min-width: 0; }
+        .r-title { font-family: var(--font-display); font-size: 16.5px; font-weight: 760; letter-spacing: -.018em; line-height: 1.25; overflow-wrap: anywhere; }
+        .r-year { color: var(--muted); font-weight: 650; font-size: 13px; }
+        .r-tags { display: inline-flex; gap: 5px; flex-wrap: wrap; }
+        .r-tags .badge { height: 21px; padding: 0 7px; font-size: 10.5px; border-radius: 6px; }
+        .r-raw { font-family: var(--mono); font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+        .r-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 14px; font-size: 12.5px; color: var(--text-2); margin-top: 3px; }
+        .r-meta > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+        .r-meta .r-prov { font-weight: 650; color: var(--text-2); }
+        .r-meta .r-size { font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--text-2); }
+        .r-health { margin-left: auto; }
+        .r-health-label { font-size: 10.5px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+        .r-health .bar { width: 72px; }
+        .r-health b { font-family: var(--mono); font-size: 11.5px; font-weight: 700; color: var(--text-2); min-width: 26px; text-align: right; }
+        .bar.warn > i { background: linear-gradient(90deg, #e0952c, #ffc46b); }
+        .bar.bad > i { background: linear-gradient(90deg, #e04a58, #ff8a8a); }
+
+        .r-actions { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+        .r-actions .btn-primary { min-width: 164px; }
+        .r-actions-row { display: flex; gap: 8px; justify-content: flex-end; }
+        .r-actions-row .btn:not(.btn-icon) { flex: 1; }
+        .btn.copied { color: var(--good); border-color: rgba(61, 220, 151, .32); }
+        .btn-primary.copied { color: #fff; }
+
+        /* Skeleton cards */
+        .r-card.skel { pointer-events: none; }
+        .sk-main { display: flex; flex-direction: column; gap: 9px; min-width: 0; padding-top: 2px; }
+        .sk-side { display: flex; flex-direction: column; gap: 8px; }
+        .f-browse .b-card.skel { pointer-events: none; }
+
+        /* ══════════════════════ Empty / error states ══════════════════════ */
+        .f-state {
+            border-radius: 22px; border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-sm);
+            animation: suite-fade-up .3s var(--ease) both;
+        }
+        .f-state.err .empty-ic { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+        .f-empty-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }
+        .f-empty-chips .chip { height: 34px; font-size: 12.5px; }
+
+        /* ══════════════════════ Idle / launchpad ══════════════════════ */
+        .f-idle { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+        .f-idle-card {
+            display: flex; gap: 13px; align-items: flex-start; padding: 20px; border-radius: 18px;
+            background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+            animation: suite-fade-up .4s var(--ease) both;
+        }
+        .f-idle-ic {
+            width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none;
+            background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border);
+        }
+        .f-idle-ic .ic { width: 19px; height: 19px; vertical-align: 0; }
+        .f-idle-card:nth-child(2) .f-idle-ic { background: var(--info-soft); color: var(--info); border-color: transparent; }
+        .f-idle-card:nth-child(3) .f-idle-ic { background: var(--good-soft); color: var(--good); border-color: transparent; }
+        .f-idle-card b { font-family: var(--font-display); font-size: 14.5px; font-weight: 760; letter-spacing: -.012em; display: block; margin-bottom: 4px; }
+        .f-idle-card p { font-size: 12.5px; color: var(--text-2); line-height: 1.56; margin: 0; }
+
+        /* ══════════════════════ Browse grid ══════════════════════ */
+        .f-browse { display: grid; grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); gap: 16px; }
+        .b-card {
+            display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; background: var(--surface);
+            border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+            transition: transform var(--med), border-color var(--med), box-shadow var(--med);
+            animation: suite-fade-up .35s var(--ease) both;
+        }
+        .b-card:hover { transform: translateY(-4px); border-color: var(--border-strong); box-shadow: var(--shadow-md); }
+        .b-art {
+            position: relative; aspect-ratio: 2 / 2.6; overflow: hidden; display: block; isolation: isolate;
+            width: 100%; text-align: left; cursor: pointer;
+        }
+        .b-art::after {
+            content: ''; position: absolute; inset: 0; z-index: 1;
+            background: linear-gradient(180deg, rgba(0, 0, 0, .1) 0%, transparent 30%, rgba(0, 0, 0, .86) 100%);
+        }
+        .b-mono {
+            position: absolute; inset: 0; display: grid; place-items: center; z-index: 0;
+            font-family: var(--font-display); font-size: 96px; font-weight: 860; letter-spacing: -.06em;
+            color: rgba(255, 255, 255, .17); user-select: none; transition: transform var(--med);
+        }
+        .b-card:hover .b-mono { transform: scale(1.07); }
+        .b-art-top { position: absolute; top: 10px; left: 10px; z-index: 2; }
+        .b-art-top .badge { background: rgba(8, 9, 13, .52); color: #fff; border-color: rgba(255, 255, 255, .16); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); height: 22px; font-size: 10.5px; }
+        .b-art-top .badge-accent { background: var(--accent); border-color: transparent; }
+        .b-play {
+            position: absolute; left: 50%; top: 43%; z-index: 2; width: 44px; height: 44px; margin: -22px 0 0 -22px;
+            border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .95); color: #0b0c11;
+            opacity: 0; transform: scale(.8); transition: opacity var(--med), transform var(--med); box-shadow: 0 10px 26px rgba(0, 0, 0, .45);
+        }
+        .b-play .ic { width: 18px; height: 18px; margin-left: 2px; vertical-align: 0; }
+        .b-card:hover .b-play, .b-art:focus-visible .b-play { opacity: 1; transform: scale(1); }
+        .b-art-info { position: absolute; left: 12px; right: 12px; bottom: 11px; z-index: 2; display: block; color: #fff; }
+        .b-art-title {
+            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+            font-family: var(--font-display); font-size: 15px; font-weight: 780; letter-spacing: -.015em; line-height: 1.2;
+            text-shadow: 0 1px 10px rgba(0, 0, 0, .55);
+        }
+        .b-art-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 5px; font-size: 11.5px; font-weight: 600; color: rgba(255, 255, 255, .72); }
+        .b-art-meta .dot { width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: .55; display: inline-block; }
+        .b-body { padding: 11px 12px 13px; display: flex; flex-direction: column; gap: 10px; }
+        .b-meta { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; font-size: 12px; color: var(--text-2); }
+        .b-meta > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+        .b-actions { display: flex; gap: 6px; }
+        .b-actions .btn { height: 32px; padding: 0 10px; font-size: 12.5px; border-radius: 9px; }
+        .b-actions .btn-primary { flex: 1; min-width: 0; }
+        .b-actions .btn-icon { width: 32px; padding: 0; }
+
+        /* ══════════════════════ Responsive ══════════════════════ */
+        @media (max-width: 980px) {
+            .f-idle { grid-template-columns: 1fr; }
+            .f-idle-card { padding: 16px 18px; }
+        }
+        @media (max-width: 780px) {
+            .r-card { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 15px 16px; }
+            .r-rank { display: none; }
+            .r-actions { flex-direction: row; flex-wrap: wrap; align-items: center; }
+            .r-actions .btn-primary { flex: 1 1 172px; min-width: 0; }
+            .r-actions-row { flex: 0 1 auto; }
+            .r-actions-row .btn:not(.btn-icon) { flex: 0 1 auto; }
+            .r-health { margin-left: 0; }
+            .r-card.skel .sk-side { display: none; }
+        }
+        @media (max-width: 640px) {
+            .finder-page { padding-top: 16px; }
+            .f-hero { border-radius: 22px; padding: 22px 18px; }
+            .f-search .btn { flex: 1 1 auto; height: 48px; }
+            .f-input-wrap { flex-basis: 100%; height: 50px; }
+            .f-search .btn-primary { flex: 2 1 160px; }
+            .f-sources-note { margin-left: 0; }
+            .f-toolbar-actions { width: 100%; }
+            .seg { flex: 1 1 auto; }
+            .seg button { flex: 1; padding: 0 8px; }
+            .f-toolbar-actions .select-sm { flex: 1 1 120px; }
+            .f-browse { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+            .quicks-hide { display: none; }
+        }
+
+        /* ══════════════════════ Big & easy-to-read pass ══════════════════════ */
+        .finder-page { padding-top: 32px; }
+        .finder-page > section { margin-top: 28px; }
+        .f-hero { padding: clamp(24px, 3.8vw, 48px); border-radius: 30px; }
+        .f-title { font-size: clamp(34px, 4.6vw, 58px); }
+        .f-sub { font-size: clamp(16px, 1.35vw, 18.5px); line-height: 1.6; max-width: 720px; margin-bottom: 28px; }
+        .f-search { gap: 12px; }
+        .f-input-wrap { height: 66px; border-radius: 18px; }
+        .f-input-wrap > .ic { width: 25px; height: 25px; margin-left: 20px; }
+        .f-input { font-size: 20px; padding: 0 12px 0 14px; }
+        .f-input-wrap kbd { font-size: 12px; padding: 3px 9px; }
+        .f-search .btn { height: 66px; border-radius: 18px; padding: 0 30px; font-size: 19px; gap: 10px; }
+        .f-search .btn .ic { width: 22px; height: 22px; }
+        .f-clear { width: 40px; height: 40px; }
+        .f-quick { gap: 10px; margin-top: 18px; }
+        .f-quick-label { font-size: 13px; }
+        .f-quick .chip { height: 44px; padding: 0 18px; font-size: 15px; gap: 8px; }
+        .f-quick .chip .ic { width: 16px; height: 16px; }
+        .f-quick-sep { height: 24px; }
+        .f-sources { margin-top: 24px; padding-top: 20px; gap: 10px 12px; }
+        .f-sources-label { font-size: 12.5px; }
+        .f-source { height: 36px; padding: 0 15px; font-size: 14.5px; }
+        .f-sources-note { font-size: 14px; }
+        .f-sources-note .ic { width: 16px; height: 16px; }
+
+        .finder-page.compact .f-hero { padding: 20px 24px; border-radius: 24px; }
+        .finder-page.compact .f-search .btn, .finder-page.compact .f-input-wrap { height: 58px; }
+        .finder-page.compact .f-input { font-size: 18px; }
+        .finder-page.compact .f-quick .chip { height: 40px; font-size: 14.5px; padding: 0 15px; }
+
+        .f-toolbar { margin-bottom: 18px; }
+        .f-count { font-size: 23px; }
+        .f-count-sub { font-size: 14.5px; }
+        .seg { border-radius: 14px; padding: 4px; }
+        .seg button { height: 40px; padding: 0 17px; font-size: 14.5px; border-radius: 11px; }
+        .f-toolbar-actions .select-sm { height: 48px; font-size: 15.5px; min-width: 170px; border-radius: 13px; }
+        .f-toolbar-actions .btn { height: 48px; padding: 0 18px; font-size: 15.5px; }
+
+        .f-list { gap: 14px; }
+        .r-card { grid-template-columns: 46px minmax(0, 1fr) auto; gap: 18px; padding: 22px 24px; border-radius: 22px; }
+        .r-rank { height: 46px; border-radius: 13px; font-size: 16px; }
+        .r-title { font-size: 20.5px; line-height: 1.25; }
+        .r-year { font-size: 15px; }
+        .r-tags .badge { height: 26px; font-size: 12.5px; padding: 0 9px; border-radius: 8px; }
+        .r-raw { font-size: 13px; }
+        .r-meta { font-size: 15px; gap: 7px 18px; margin-top: 6px; }
+        .r-meta .r-size { font-size: 14.5px; }
+        .r-health-label { font-size: 11.5px; }
+        .r-health .bar { width: 88px; height: 8px; }
+        .r-health b { font-size: 13.5px; }
+        .r-actions { gap: 10px; min-width: 224px; }
+        .r-actions .btn-primary { height: 58px; min-width: 224px; padding: 0 22px; font-size: 17.5px; border-radius: 15px; }
+        .r-actions .btn-primary .ic { width: 22px; height: 22px; }
+        .r-actions-row .btn { height: 46px; padding: 0 16px; font-size: 15px; border-radius: 12px; }
+        .r-actions-row .btn .ic { width: 18px; height: 18px; }
+
+        .f-idle { gap: 18px; }
+        .f-idle-card { padding: 24px; border-radius: 22px; gap: 16px; }
+        .f-idle-ic { width: 52px; height: 52px; border-radius: 15px; }
+        .f-idle-ic .ic { width: 25px; height: 25px; }
+        .f-idle-card b { font-size: 18px; margin-bottom: 6px; }
+        .f-idle-card p { font-size: 15px; line-height: 1.55; }
+
+        .f-browse { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 20px; }
+        .b-card { border-radius: 22px; }
+        .b-art-title { font-size: 19px; }
+        .b-art-meta { font-size: 13px; }
+        .b-mono { font-size: 118px; }
+        .b-play { width: 60px; height: 60px; margin: -30px 0 0 -30px; opacity: 1; transform: scale(1); background: rgba(255, 255, 255, .95); }
+        .b-play .ic { width: 25px; height: 25px; }
+        .b-art-top .badge { height: 28px; font-size: 12.5px; padding: 0 10px; }
+        .b-body { padding: 14px 14px 16px; gap: 12px; }
+        .b-meta { font-size: 14.5px; gap: 8px 12px; }
+        .b-actions { gap: 8px; }
+        .b-actions .btn { height: 48px; padding: 0 14px; font-size: 15.5px; border-radius: 12px; }
+        .b-actions .btn-icon { width: 48px; padding: 0; }
+        .f-empty-chips .chip { height: 44px; font-size: 15px; padding: 0 18px; }
+        .f-state .empty-text { font-size: 17px; }
+
+
+        /* ══════════════════════ Warm & friendly refresh ══════════════════════ */
+        .f-hero {
+            background:
+                radial-gradient(680px 340px at 100% 0%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 64%),
+                radial-gradient(520px 300px at 0% 100%, color-mix(in srgb, var(--accent-2) 30%, transparent), transparent 62%),
+                var(--surface);
+            border: 1.5px solid var(--border); border-radius: 34px; box-shadow: var(--shadow-lg);
+        }
+        .f-hero::before { right: -70px; top: -90px; width: 250px; height: 250px; border: 0; background: color-mix(in srgb, var(--accent) 13%, transparent); opacity: 1; }
+        .f-hero::after { right: 60px; top: -30px; width: 120px; height: 120px; border: 0; background: color-mix(in srgb, var(--accent-2) 28%, transparent); opacity: 1; }
+        .f-title { font-weight: 870; letter-spacing: -.04em; margin: 10px 0 12px; }
+        .f-title .grad { background: linear-gradient(96deg, var(--accent) 6%, #FF9838 96%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .f-sub { color: var(--text-2); font-size: clamp(17px, 1.4vw, 20px); font-weight: 560; max-width: 600px; margin-bottom: 26px; }
+        .f-input-wrap { background: var(--surface); border: 2px solid var(--border-strong); border-radius: 20px; box-shadow: 0 3px 0 var(--border); }
+        .f-input-wrap:focus-within { border-color: var(--accent); box-shadow: var(--ring); background: var(--surface); }
+        .f-input { font-weight: 680; }
+        .f-search .btn { border-radius: 20px; }
+        .f-quick-label { font-size: 15px; font-weight: 800; letter-spacing: 0; text-transform: none; color: var(--text-2); }
+        .f-quick .chip { background: var(--surface); border: 1.5px solid var(--border-strong); height: 46px; padding: 0 20px; font-size: 15.5px; box-shadow: 0 2px 0 var(--border); }
+        .f-quick .chip:hover { background: var(--surface); border-color: var(--accent); color: var(--accent); }
+        .f-quick .chip .ic { color: var(--accent); width: 18px; height: 18px; }
+        .f-quick-sep { display: none; }
+        .f-sources { border-top: 1.5px dashed var(--border-strong); }
+        .f-sources-label { font-size: 14.5px; font-weight: 800; letter-spacing: 0; text-transform: none; color: var(--text-2); }
+        .f-source { height: 38px; padding: 0 16px; background: var(--surface); border: 1.5px solid var(--border); font-size: 15px; font-weight: 720; color: var(--text); }
+        .f-sources-note { font-size: 15px; color: var(--text-2); font-weight: 600; }
+        .f-source .f-dot, .f-dot { width: 9px; height: 9px; }
+
+        .f-count { font-weight: 860; font-size: 25px; letter-spacing: -.03em; }
+        .f-count-sub { color: var(--text-2); font-size: 15px; font-weight: 600; }
+        .seg { background: var(--surface); border: 1.5px solid var(--border); border-radius: 999px; padding: 5px; box-shadow: var(--shadow-sm); }
+        .seg button { height: 42px; padding: 0 18px; border-radius: 999px; font-size: 15px; font-weight: 740; }
+        .seg button.active { background: var(--accent); color: #fff; box-shadow: 0 2px 0 var(--accent-edge); }
+        .f-toolbar-actions .select-sm { background-color: var(--surface); border-width: 1.5px; font-weight: 650; }
+
+        .r-card { border: 1.5px solid var(--border); border-radius: 26px; box-shadow: var(--shadow-md); }
+        .r-card:hover { transform: translateY(-2px); border-color: var(--border-strong); }
+        .r-card.best { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft), var(--shadow-md); }
+        .r-rank { height: 48px; border-radius: 16px; border: 1.5px solid var(--border); background: var(--surface-2); font-family: var(--font-display); font-size: 18px; font-weight: 850; }
+        .r-card.top .r-rank { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 3px 0 var(--accent-edge); }
+        .r-title { font-weight: 850; letter-spacing: -.025em; }
+        .r-raw { display: none; }
+        .r-year { font-weight: 720; font-size: 15.5px; }
+        .r-meta { color: var(--text-2); font-weight: 580; }
+        .r-meta .r-prov { font-weight: 720; color: var(--text-2); }
+        .r-health-label { letter-spacing: .04em; }
+        .r-actions .btn { border-radius: 16px; }
+        .r-actions .btn-primary { box-shadow: 0 4px 0 var(--accent-edge), 0 15px 22px -14px rgba(200, 55, 30, .8), inset 0 1.5px 0 rgba(255, 255, 255, .38); }
+        .r-actions-row .btn:not(.btn-icon) { border-radius: 14px; }
+
+        .f-idle-card { border: 1.5px solid var(--border); border-radius: 26px; box-shadow: var(--shadow-md); align-items: center; padding: 26px; }
+        .f-idle-ic { width: 58px; height: 58px; border-radius: 19px; background: var(--accent-soft); color: var(--accent); border: none; }
+        .f-idle-ic .ic { width: 28px; height: 28px; }
+        .f-idle-card:nth-child(2) .f-idle-ic { background: color-mix(in srgb, var(--warn) 16%, var(--surface-2)); color: var(--warn); }
+        .f-idle-card:nth-child(3) .f-idle-ic { background: color-mix(in srgb, var(--good) 16%, var(--surface-2)); color: var(--good); }
+        .f-idle-card b { font-size: 20px; font-weight: 850; letter-spacing: -.02em; margin-bottom: 5px; }
+        .f-idle-card p { font-size: 15.5px; color: var(--text-2); }
+
+        .f-state { border: 1.5px solid var(--border); border-radius: 28px; }
+        .b-card { border: 1.5px solid var(--border); border-radius: 26px; box-shadow: var(--shadow-md); }
+        .b-card:hover { transform: translateY(-5px) rotate(-.4deg); }
+        .b-play { background: #fff; color: var(--accent); box-shadow: 0 12px 28px rgba(0, 0, 0, .35), 0 3px 0 rgba(0, 0, 0, .12); }
+        .b-play .ic path { fill: currentColor; }
+        .b-actions .btn { border-radius: 14px; }
+        .b-art-top .badge { background: rgba(20, 10, 8, .55); color: #fff; }
+        .b-art-top .badge-accent { background: var(--accent); }
+        .b-art-meta { color: rgba(255, 255, 255, .86); }
+        @media (max-width: 900px) {
+            .r-card { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 18px; }
+            .r-rank { display: none; }
+            .r-actions { flex-direction: row; flex-wrap: wrap; min-width: 0; }
+            .r-actions .btn-primary { flex: 1 1 100%; min-width: 0; }
+            .r-actions-row { flex: 1 1 100%; }
+            .r-actions-row .btn:not(.btn-icon) { flex: 1; }
+            .r-health { margin-left: 0; }
+            .f-idle { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 640px) {
+            .finder-page { padding-top: 16px; }
+            .f-hero { padding: 20px 16px; border-radius: 22px; }
+            .f-title { font-size: clamp(30px, 9vw, 40px); }
+            .f-sub { font-size: 16px; margin-bottom: 20px; }
+            .f-search .btn, .f-input-wrap { height: 56px; }
+            .f-input { font-size: 17px; }
+            .f-search .btn { flex: 1 1 auto; padding: 0 18px; font-size: 16.5px; }
+            .f-input-wrap { flex-basis: 100%; }
+            .f-quick .chip { height: 42px; font-size: 14.5px; padding: 0 15px; }
+            .finder-page.compact .f-search .btn, .finder-page.compact .f-input-wrap { height: 52px; }
+            .finder-page.compact .f-hero { padding: 16px; }
+            .f-browse { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px; }
+            .b-art-title { font-size: 17px; }
+            .seg button { padding: 0 10px; font-size: 13.5px; }
+        }
+    </style>
 </head>
 <body>
+<header class="topbar" id="topbar"></header>
 
-<header>
-  <a href="/" class="logo"><div class="logo-img">⚡</div><div class="logo-text">TorrentFinder v4.0</div></a>
-  <nav>
-    <a href="http://localhost:9532/" class="nav-btn">🏠 Home</a>
-    <a href="http://localhost:5555/" class="nav-btn">🎬 Cinema</a>
-    <a href="/" class="nav-btn active">🔍 Finder</a>
-  </nav>
-  <div class="theme-switcher" title="Theme">
-    <div class="theme-chip light-red active" data-theme="light-red" onclick="setTheme(this, 'light-red')"></div>
-    <div class="theme-chip dark" data-theme="dark" onclick="setTheme(this, 'dark')"></div>
-    <div class="theme-chip redblack" data-theme="redblack" onclick="setTheme(this, 'redblack')"></div>
-    <div class="theme-chip cream" data-theme="cream" onclick="setTheme(this, 'cream')"></div>
-  </div>
-</header>
+<main class="page finder-page">
+    <section class="f-hero" aria-label="Search torrents">
+        <div class="f-intro">
+            <div class="eyebrow"><i data-ic="globe"></i> Movie finder</div>
+            <h1 class="f-title">Find a <span class="grad">movie.</span></h1>
+            <p class="f-sub">Type a name — we check several sites and put the best copies first.</p>
+        </div>
 
-<main>
-  <h1>Universal <span>Torrent Intelligence</span></h1>
-  <p class="subtitle">Real-time decentralized indexing across piratebay, yts, and solidtorrents. Instant magnet extraction powered by FastAPI.</p>
+        <form class="f-search" id="searchForm" role="search" autocomplete="off">
+            <div class="f-input-wrap" id="qWrap">
+                <i data-ic="search"></i>
+                <input class="f-input" id="q" name="q" type="text" inputmode="search" placeholder="Type a movie name…" aria-label="Search query" spellcheck="false">
+                <kbd>/</kbd>
+                <button class="f-clear hidden" id="clearBtn" type="button" aria-label="Clear search"><i data-ic="x"></i></button>
+            </div>
+            <button class="btn btn-primary" id="searchBtn" type="submit"><i data-ic="search"></i> Search</button>
+            <button class="btn btn-soft" id="bestBtn" type="button" title="Copy the best download link"><i data-ic="zap"></i> Copy Best Link</button>
+        </form>
 
-  <div class="quick-tags">
-    <span class="tag-pill" onclick="setQuery('beverly hills ninja')">🎬 Beverly Hills Ninja</span>
-    <span class="tag-pill" onclick="setQuery('ubuntu 24.04 desktop iso')">🐧 Ubuntu 24.04 ISO</span>
-    <span class="tag-pill" onclick="setQuery('arch linux iso')">⚡ Arch Linux</span>
-    <span class="tag-pill" onclick="setQuery('blender 4.0')">🎨 Blender 4.0</span>
-  </div>
+        <div class="f-quick" id="quickChips">
+            <span class="f-quick-label">Try</span>
+            <button type="button" class="chip" data-q="Beverly Hills Ninja"><i data-ic="film"></i>Beverly Hills Ninja</button>
+            <button type="button" class="chip" data-q="The Matrix"><i data-ic="film"></i>The Matrix</button>
+            <button type="button" class="chip" data-q="Inception"><i data-ic="film"></i>Inception</button>
+            <button type="button" class="chip quicks-hide" data-q="Interstellar"><i data-ic="film"></i>Interstellar</button>
+            <span class="f-quick-sep quicks-hide"></span>
+            <button type="button" class="chip" id="browseBtn"><i data-ic="sparkles"></i>Popular movies</button>
+        </div>
 
-  <div class="search-box">
-    <input type="text" id="query" placeholder="Search movies, games, software, ISOs… (Press '/' to focus)" autofocus onkeydown="if(event.key==='Enter') doSearch()">
-    <button class="btn btn-instant btn-primary" onclick="doBestMagnet()">⚡ Best Magnet</button>
-    <button class="btn btn-primary" onclick="doSearch()">Deep Search</button>
-    <button class="btn btn-ghost" onclick="doBrowse()">🎬 Browse Movies</button>
-  </div>
+        <div class="f-sources" aria-label="Sources">
+            <span class="f-sources-label">Sources</span>
+            <span class="f-source"><span class="f-dot tpb"></span> ThePirateBay</span>
+            <span class="f-source"><span class="f-dot yts"></span> YTS</span>
+            <span class="f-source"><span class="f-dot solid"></span> SolidTorrents</span>
+            <span class="f-sources-note"><i data-ic="zap"></i> Checked at the same time</span>
+        </div>
+    </section>
 
-  <div class="browse-grid" id="browse-grid"></div>
+    <section aria-label="Results">
+        <div class="f-toolbar hidden" id="toolbar">
+            <div class="f-toolbar-info">
+                <span class="f-count" id="fCount"></span>
+                <span class="f-count-sub" id="fCountSub"></span>
+            </div>
+            <div class="f-toolbar-actions">
+                <div class="seg" id="sortSeg" role="group" aria-label="Sort results">
+                    <button type="button" data-sort="score" class="active">Best match</button>
+                    <button type="button" data-sort="seeders">Most seeders</button>
+                    <button type="button" data-sort="size">Smallest size</button>
+                </div>
+                <select class="select select-sm" id="providerSel" aria-label="Filter by source">
+                    <option value="all">All sources</option>
+                </select>
+                <button type="button" class="btn btn-soft btn-sm" id="browseRefresh"><i data-ic="refresh"></i> Refresh</button>
+            </div>
+        </div>
 
-  <div class="loader" id="loader">
-    <div class="spinner"></div>
-    <p>Querying multi-node swarm network…</p>
-  </div>
+        <div id="resultsWrap" class="hidden" aria-live="polite"></div>
+        <div id="browseWrap" class="hidden" aria-live="polite"></div>
 
-  <div class="controls-bar" id="controls-bar">
-    <div class="results-count" id="results-count">0 RESULTS INDEXED</div>
-    <div class="filter-tabs">
-      <button class="filter-tab active" onclick="sortResults('score')">Best Match</button>
-      <button class="filter-tab" onclick="sortResults('seeders')">Most Seeders</button>
-      <button class="filter-tab" onclick="sortResults('size')">Smallest Size</button>
-    </div>
-  </div>
-
-  <div class="results-list" id="results-list"></div>
+        <div id="idleWrap">
+            <div class="f-idle">
+                <div class="f-idle-card" style="animation-delay:0ms">
+                    <span class="f-idle-ic"><i data-ic="globe"></i></span>
+                    <div>
+                        <b>Type a movie</b>
+                        <p>Press Search — we check several sites at once.</p>
+                    </div>
+                </div>
+                <div class="f-idle-card" style="animation-delay:70ms">
+                    <span class="f-idle-ic"><i data-ic="zap"></i></span>
+                    <div>
+                        <b>Pick a copy</b>
+                        <p>Lots of green seeders means a faster download.</p>
+                    </div>
+                </div>
+                <div class="f-idle-card" style="animation-delay:140ms">
+                    <span class="f-idle-ic"><i data-ic="play"></i></span>
+                    <div>
+                        <b>Press Watch in Cinema</b>
+                        <p>It starts playing with subtitles already on.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
 </main>
 
-<div class="toast" id="toast">MAGNET COPIED TO CLIPBOARD!</div>
+<div id="footer"></div>
 
+<script src="/shared/suite.js"></script>
 <script>
-function setTheme(el, t) {
-  document.documentElement.setAttribute('data-theme', t);
-  document.querySelectorAll('.theme-chip').forEach(function(c) {
-    c.classList.toggle('active', c === el);
-  });
-  localStorage.setItem('finder-theme', t);
-}
-(function() {
-  var saved = localStorage.getItem('finder-theme');
-  if (saved) {
-    var chip = document.querySelector('.theme-chip[data-theme="' + saved + '"]');
-    document.documentElement.setAttribute('data-theme', saved);
-    if (chip) chip.classList.add('active');
-  }
-})();
+(function () {
+    'use strict';
 
-var currentResults = [];
+    const U = Suite.urls();
+    const esc = Suite.esc;
+    const $ = (id) => document.getElementById(id);
 
-document.addEventListener('keydown', function(e) {
-  if (e.key === '/' && document.activeElement.tagName !== 'INPUT') {
-    e.preventDefault();
-    document.getElementById('query').focus();
-  }
-});
+    const SUGGESTIONS = ['Beverly Hills Ninja', 'The Matrix', 'Inception', 'Interstellar', 'The Dark Knight'];
 
-function setQuery(q) {
-  document.getElementById('query').value = q;
-  doSearch();
-}
+    const state = {
+        mode: 'idle',        // idle | search | browse
+        query: '',
+        results: [],
+        browse: [],
+        sort: 'score',
+        provider: 'all',
+        best: false,
+        elapsed: 0,
+        reqId: 0
+    };
 
-async function doSearch() {
-  var q = document.getElementById('query').value.trim();
-  if (!q) return;
-  document.getElementById('loader').style.display = 'flex';
-  document.getElementById('results-list').innerHTML = '';
-  document.getElementById('controls-bar').style.display = 'none';
-  try {
-    var res = await fetch('/api/search?q=' + encodeURIComponent(q));
-    currentResults = await res.json();
-    renderResults(currentResults);
-  } catch (e) {
-    alert('Search failed: ' + e);
-  } finally {
-    document.getElementById('loader').style.display = 'none';
-  }
-}
+    /* ── Chrome ──────────────────────────────────────────────────────────── */
+    $('topbar').innerHTML = Suite.topbar({
+        brand: 'Movie Night', mark: 'search', active: 'finder'
+    });
+    $('footer').innerHTML = Suite.footer('');
 
-async function doBestMagnet() {
-  var q = document.getElementById('query').value.trim();
-  if (!q) return alert('Enter a search query first!');
-  document.getElementById('loader').style.display = 'flex';
-  try {
-    var res = await fetch('/api/best?q=' + encodeURIComponent(q));
-    var data = await res.json();
-    if (data && data.magnet) {
-      copyToClipboard(data.magnet);
-      showToast('⚡ BEST MAGNET GRABBED! (' + data.seeders + ' SEEDERS)');
-      currentResults = [data];
-      renderResults([data]);
-    } else {
-      alert('No torrent found for query.');
+    /* ── Formatting helpers ──────────────────────────────────────────────── */
+    function fmtNum(n) {
+        n = Number(n) || 0;
+        return n.toLocaleString('en-US');
     }
-  } catch (e) {
-    alert('Fetch failed.');
-  } finally {
-    document.getElementById('loader').style.display = 'none';
-  }
-}
+    function fmtScore(n) {
+        n = Number(n) || 0;
+        if (n >= 1000) return (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'k';
+        return String(Math.round(n));
+    }
+    function provClass(p) {
+        p = String(p || '');
+        if (/pirate/i.test(p)) return 'tpb';
+        if (/yts/i.test(p)) return 'yts';
+        if (/solid/i.test(p)) return 'solid';
+        return '';
+    }
+    function prettyQuality(q) {
+        if (!q) return '';
+        return q.replace(/P$/, 'p');
+    }
+    function prettyCodec(c) {
+        if (!c) return '';
+        return c.replace(/^X(\d)/i, 'x$1').replace(/^H(\d{3})$/i, 'H.$1') || c;
+    }
+    function watchUrl(magnet) {
+        return Suite.withQs(U.cinema, 'magnet=' + encodeURIComponent(magnet || ''));
+    }
+    function setTitle(t) {
+        document.title = t ? `${t} — Find a Movie` : 'Find a Movie — Movie Night';
+    }
+    function setCompact(on) {
+        const page = document.querySelector('.finder-page');
+        if (page) page.classList.toggle('compact', !!on);
+    }
 
-function sortResults(type) {
-  document.querySelectorAll('.filter-tab').forEach(function(t) { t.classList.remove('active'); });
-  event.target.classList.add('active');
-  if (type === 'seeders') {
-    currentResults.sort(function(a,b) { return b.seeders - a.seeders; });
-  } else if (type === 'score') {
-    currentResults.sort(function(a,b) { return b.score - a.score; });
-  } else if (type === 'size') {
-    currentResults.sort(function(a,b) { return (a.raw_bytes || 0) - (b.raw_bytes || 0); });
-  }
-  renderResults(currentResults);
-}
+    /* ── Keyboard / input plumbing ───────────────────────────────────────── */
+    function syncInput() {
+        const has = $('q').value.length > 0;
+        $('clearBtn').classList.toggle('hidden', !has);
+        $('qWrap').classList.toggle('has-value', has);
+    }
 
-function renderResults(list) {
-  var container = document.getElementById('results-list');
-  container.innerHTML = '';
-  document.getElementById('controls-bar').style.display = 'flex';
-  document.getElementById('results-count').innerText = list.length + ' RESULTS INDEXED & RANKED BY SWARM HEALTH';
-  list.forEach(function(item) {
-    var card = document.createElement('div');
-    card.className = 'card';
-    var titleHtml = escapeHtml(item.title);
-    var magnetHtml = escapeHtml(item.magnet);
-    card.innerHTML = '' +
-      '<div class="card-info">' +
-        '<div class="card-title">' + titleHtml + '</div>' +
-        '<div class="card-meta">' +
-          '<span class="badge score-pill">HEALTH SCORE: ' + item.score + '</span>' +
-          '<span class="seeds">🌱 ' + item.seeders + ' seeds</span>' +
-          '<span class="leechs">📥 ' + item.leechers + ' leech</span>' +
-          '<span class="badge">' + item.size + '</span>' +
-          '<span class="badge" style="color: #cc0000;">' + item.provider + '</span>' +
-        '</div>' +
-      '</div>' +
-      '<div class="card-actions">' +
-        '<button class="btn btn-copy" onclick="copyToClipboard(\'' + magnetHtml + '\')">Copy Magnet</button>' +
-        '<a href="' + magnetHtml + '" class="btn btn-launch">Launch ⚡</a>' +
-      '</div>';
-    container.appendChild(card);
-  });
-}
+    /* ── Toolbar ─────────────────────────────────────────────────────────── */
+    function showToolbar(kind) {
+        const tb = $('toolbar');
+        if (!kind) { tb.classList.add('hidden'); return; }
+        tb.classList.remove('hidden');
+        $('sortSeg').classList.toggle('hidden', kind !== 'search');
+        $('providerSel').classList.toggle('hidden', kind !== 'search');
+        $('browseRefresh').classList.toggle('hidden', kind !== 'browse');
+    }
+    function syncSortButtons() {
+        $('sortSeg').querySelectorAll('button[data-sort]').forEach(b => {
+            b.classList.toggle('active', b.dataset.sort === state.sort);
+        });
+    }
+    function providers() {
+        return Array.from(new Set(state.results.map(r => r.provider).filter(Boolean))).sort();
+    }
+    function buildProviderOptions() {
+        const sel = $('providerSel');
+        const provs = providers();
+        sel.innerHTML = '<option value="all">All sources</option>' +
+            provs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+        state.provider = 'all';
+        sel.value = 'all';
+    }
 
-async function doBrowse() {
-  document.getElementById('loader').style.display = 'flex';
-  document.getElementById('results-list').innerHTML = '';
-  document.getElementById('controls-bar').style.display = 'none';
-  try {
-    var res = await fetch('/api/browse');
-    var movies = await res.json();
-    renderBrowse(movies);
-  } catch (e) {
-    alert('Browse failed: ' + e);
-  } finally {
-    document.getElementById('loader').style.display = 'none';
-  }
-}
+    /* ── State panels ────────────────────────────────────────────────────── */
+    function emptyStateHtml(opts) {
+        const retry = opts.retry ? `<button type="button" class="btn btn-primary" data-retry="${esc(opts.retry)}"><i data-ic="refresh"></i> ${esc(opts.retryLabel || 'Try again')}</button>` : '';
+        return `<div class="empty">
+            <span class="empty-ic"><i data-ic="${esc(opts.icon || 'search')}"></i></span>
+            <div class="empty-title">${esc(opts.title)}</div>
+            <div class="empty-text">${esc(opts.text)}</div>
+            ${opts.extra || ''}
+            ${retry}
+        </div>`;
+    }
 
-function renderBrowse(movies) {
-  var container = document.getElementById('browse-grid');
-  container.style.display = 'grid';
-  container.style.gridTemplateColumns = 'repeat(auto-fill, minmax(240px, 1fr))';
-  container.style.gap = '18px';
-  container.style.margin = '24px 0';
-  container.innerHTML = '';
-  movies.forEach(function(m) {
-    var card = document.createElement('div');
-    card.className = 'browse-card';
-    var titleHtml = escapeHtml(m.title);
-    var magnetHtml = escapeHtml(m.magnet);
-    card.innerHTML = '' +
-      '<div class="browse-poster">' +
-        (m.poster ? '<img src="' + m.poster + '" alt="' + titleHtml + '">' : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:4rem;background:#f1f1f1">🎬</div>') +
-      '</div>' +
-      '<div class="browse-title">' + titleHtml + '</div>' +
-      '<div class="browse-meta">' + m.seeders + ' seeds &bull; ' + m.size + '</div>' +
-      '<button class="btn btn-watch" onclick="addToCinema(\'' + magnetHtml + '\')">➕ Open in Cinema</button>';
-    container.appendChild(card);
-  });
-}
+    function renderError(title, message, kind) {
+        const wrap = $('toolbar');
+        wrap.classList.add('hidden');
+        const target = kind === 'browse' ? $('browseWrap') : $('resultsWrap');
+        if (kind === 'browse') {
+            $('resultsWrap').classList.add('hidden');
+            $('browseWrap').classList.remove('hidden');
+            target.innerHTML = `<div class="f-state err">${emptyStateHtml({
+                icon: 'alert', title, text: (message || 'Something went wrong.') + ' Make sure the finder is running, then try again.',
+                retry: 'browse', retryLabel: 'Retry browse'
+            })}</div>`;
+        } else {
+            $('browseWrap').classList.add('hidden');
+            $('resultsWrap').classList.remove('hidden');
+            target.className = 'f-state err';
+            target.innerHTML = emptyStateHtml({
+                icon: 'alert', title, text: (message || 'Something went wrong.') + ' Make sure the finder is running, then try again.',
+                retry: 'search', retryLabel: 'Try again'
+            });
+        }
+        Suite.hydrateIcons(target);
+    }
 
-function addToCinema(magnet) {
-  fetch('http://localhost:5555/api/torrent', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ magnetURI: magnet })
-  }).then(function() {
-    showToast('⚡ Sent to Cinema!');
-    window.open('http://localhost:5555/', '_blank');
-  }).catch(function() {
-    showToast('Cinema not reachable', 'error');
-  });
-}
+    function showIdle(resetUrl) {
+        state.reqId++;
+        state.mode = 'idle';
+        state.results = [];
+        state.best = false;
+        $('idleWrap').classList.remove('hidden');
+        $('browseWrap').classList.add('hidden');
+        $('resultsWrap').classList.add('hidden');
+        showToolbar(null);
+        setTitle('');
+        setCompact(false);
+        if (resetUrl) { try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+    }
 
-function copyToClipboard(text) {
-  navigator.clipboard.writeText(text);
-  showToast('MAGNET COPIED TO CLIPBOARD!');
-}
+    /* ── Loading skeletons ───────────────────────────────────────────────── */
+    function skeletonCards(n) {
+        return Array.from({ length: n }, (_, i) => `<div class="r-card skel" style="animation-delay:${i * 45}ms" aria-hidden="true">
+            <div class="skeleton" style="width:38px;height:34px;border-radius:10px"></div>
+            <div class="sk-main">
+                <div class="skeleton" style="width:${46 + (i * 13) % 26}%;height:15px"></div>
+                <div class="skeleton" style="width:${30 + (i * 7) % 22}%;height:10px"></div>
+                <div class="skeleton" style="width:${42 + (i * 11) % 24}%;height:11px"></div>
+            </div>
+            <div class="sk-side">
+                <div class="skeleton" style="width:164px;height:34px;border-radius:9px"></div>
+                <div class="skeleton" style="width:164px;height:34px;border-radius:9px"></div>
+            </div>
+        </div>`).join('');
+    }
+    function skeletonBrowse(n) {
+        return `<div class="f-browse">` + Array.from({ length: n }, (_, i) => `<div class="b-card skel" style="animation-delay:${i * 40}ms" aria-hidden="true">
+            <div class="skeleton" style="aspect-ratio:2/2.6;border-radius:0"></div>
+            <div class="b-body">
+                <div class="skeleton" style="height:12px;width:70%"></div>
+                <div class="skeleton" style="height:32px;border-radius:9px"></div>
+            </div>
+        </div>`).join('') + `</div>`;
+    }
 
-function showToast(msg) {
-  var t = document.getElementById('toast');
-  t.innerText = msg;
-  t.style.display = 'block';
-  setTimeout(function() { t.style.display = 'none'; }, 3000);
-}
+    /* ── Search results ──────────────────────────────────────────────────── */
+    function currentList() {
+        let list = state.results.slice();
+        if (state.provider !== 'all') list = list.filter(r => r.provider === state.provider);
+        if (state.sort === 'seeders') list.sort((a, b) => (Number(b.seeders) || 0) - (Number(a.seeders) || 0));
+        else if (state.sort === 'size') list.sort((a, b) => {
+            const sa = Number(a.raw_bytes) || Infinity, sb = Number(b.raw_bytes) || Infinity;
+            return sa - sb;
+        });
+        else list.sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
+        return list;
+    }
 
-function escapeHtml(str) {
-  return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
-}
+    function resultCard(r, i, maxScore) {
+        const info = Suite.parseMediaName(r.title || '');
+        const title = info.title || r.title || 'Untitled';
+        const tags = [prettyQuality(info.quality), info.source, prettyCodec(info.codec), info.audio]
+            .filter(Boolean).slice(0, 4).map(t => `<span class="badge">${esc(t)}</span>`).join('');
+        const score = Number(r.score) || 0;
+        const pct = Math.max(3, Math.min(100, Math.round(score / maxScore * 100)));
+        const hClass = score <= 0 ? 'bad' : pct >= 60 ? 'good' : pct >= 25 ? 'warn' : 'bad';
+        const rawName = r.title || '';
+        const watch = watchUrl(r.magnet);
+        return `<article class="r-card${i < 3 ? ' top' : ''}${state.best ? ' best' : ''}" style="animation-delay:${Math.min(i * 40, 280)}ms">
+            <div class="r-rank" aria-hidden="true">${String(i + 1).padStart(2, '0')}</div>
+            <div class="r-main">
+                <div class="r-title-row">
+                    <span class="r-title">${esc(title)}</span>
+                    ${info.year ? `<span class="r-year">${info.year}</span>` : ''}
+                    ${tags ? `<span class="r-tags">${tags}</span>` : ''}
+                </div>
+                ${rawName ? `<div class="r-raw" title="${esc(rawName)}">${esc(rawName)}</div>` : ''}
+                <div class="r-meta">
+                    <span class="r-prov"><span class="f-dot ${provClass(r.provider)}"></span>${esc(r.provider || 'Unknown source')}</span>
+                    <span class="r-size">${esc(r.size || '—')}</span>
+                    <span title="Seeders"><span class="f-dot seed"></span>${fmtNum(r.seeders)} seeders</span>
+                    <span title="Leechers"><span class="f-dot leech"></span>${fmtNum(r.leechers)} leechers</span>
+                    <span class="r-health" title="Swarm health score: ${score}">
+                        <span class="r-health-label">Health</span>
+                        <span class="bar thin ${hClass}"><i style="width:${pct}%"></i></span>
+                        <b>${esc(fmtScore(score))}</b>
+                    </span>
+                </div>
+            </div>
+            <div class="r-actions">
+                <a class="btn btn-primary btn-sm" href="${esc(watch)}" title="Start streaming in Movies"><i data-ic="play"></i> Watch in Cinema</a>
+                <div class="r-actions-row">
+                    <button type="button" class="btn btn-soft btn-sm" data-copy-btn data-magnet="${esc(r.magnet || '')}" title="Copy this download link"><i data-ic="link"></i><span>Copy link</span></button>
+                    <a class="btn btn-soft btn-sm btn-icon" href="${esc(r.magnet || '#')}" title="Open in your torrent client" aria-label="Open magnet link in your torrent client"><i data-ic="magnet"></i></a>
+                </div>
+            </div>
+        </article>`;
+    }
+
+    function renderResults() {
+        state.mode = 'search';
+        $('idleWrap').classList.add('hidden');
+        $('browseWrap').classList.add('hidden');
+        const wrap = $('resultsWrap');
+        wrap.classList.remove('hidden');
+        setTitle(state.best ? `${state.query} — best magnet` : state.query);
+
+        const total = state.results.length;
+        const list = currentList();
+        showToolbar('search');
+        $('sortSeg').classList.toggle('hidden', state.best || total < 2);
+        $('providerSel').classList.toggle('hidden', state.best || providers().length < 2);
+        syncSortButtons();
+
+        if (state.best) {
+            $('fCount').innerHTML = total ? `Best link for <em>“${esc(state.query)}”</em>` : `Nothing found for <em>“${esc(state.query)}”</em>`;
+            $('fCountSub').textContent = total ? `Found in ${state.elapsed.toFixed(1)}s` : '';
+        } else if (total) {
+            $('fCount').innerHTML = `${total} ${total === 1 ? 'copy' : 'copies'} for <em>“${esc(state.query)}”</em>`;
+            $('fCountSub').textContent = list.length !== total
+                ? `${list.length} shown · ${state.elapsed.toFixed(1)}s`
+                : `Best first · ${state.elapsed.toFixed(1)}s`;
+        } else {
+            $('fCount').innerHTML = `Nothing found for <em>“${esc(state.query)}”</em>`;
+            $('fCountSub').textContent = '';
+            showToolbar(null);
+        }
+
+        if (!list.length) {
+            wrap.className = 'f-state';
+            const seeds = SUGGESTIONS.filter(s => s.toLowerCase() !== state.query.toLowerCase()).slice(0, 4);
+            wrap.innerHTML = emptyStateHtml({
+                icon: 'search',
+                title: `No copies found for “${state.query}”`,
+                text: 'Try a shorter title, leave out the year, or check the spelling.',
+                extra: `<div class="f-empty-chips">${seeds.map(s => `<button type="button" class="chip" data-q="${esc(s)}"><i data-ic="search"></i>${esc(s)}</button>`).join('')}</div>`
+            });
+            Suite.hydrateIcons(wrap);
+            return;
+        }
+        const maxScore = Math.max(1, ...state.results.map(r => Number(r.score) || 0));
+        wrap.className = 'f-list';
+        wrap.innerHTML = list.map((r, i) => resultCard(r, i, maxScore)).join('');
+        Suite.hydrateIcons(wrap);
+    }
+
+    /* ── Search / best actions ───────────────────────────────────────────── */
+    async function runSearch(q) {
+        q = String(q || '').trim();
+        if (!q) {
+            $('q').focus();
+            Suite.toast('Type a movie name first', 'info');
+            return;
+        }
+        const id = ++state.reqId;
+        state.query = q; state.best = false; state.elapsed = 0;
+        state.results = []; state.sort = 'score'; state.provider = 'all';
+        $('q').value = q; syncInput();
+        try { history.replaceState(null, '', location.pathname + '?q=' + encodeURIComponent(q)); } catch (e) {}
+        setTitle(q);
+        setCompact(true);
+
+        $('idleWrap').classList.add('hidden');
+        $('browseWrap').classList.add('hidden');
+        const wrap = $('resultsWrap');
+        wrap.classList.remove('hidden');
+        wrap.className = 'f-list';
+        showToolbar('search');
+        $('sortSeg').classList.add('hidden');
+        $('providerSel').classList.add('hidden');
+        $('fCount').innerHTML = `Searching for <em>“${esc(q)}”</em>…`;
+        $('fCountSub').textContent = 'Checking several sites at once…';
+        wrap.innerHTML = skeletonCards(6);
+
+        const t0 = performance.now();
+        try {
+            const data = await Suite.api('/api/search?q=' + encodeURIComponent(q));
+            if (id !== state.reqId) return;
+            state.results = Array.isArray(data) ? data : [];
+            state.elapsed = (performance.now() - t0) / 1000;
+            buildProviderOptions();
+            renderResults();
+        } catch (e) {
+            if (id !== state.reqId) return;
+            renderError('Search failed', e.message, 'search');
+        }
+    }
+
+    async function runBest() {
+        const q = ($('q').value.trim() || state.query || '').trim();
+        if (!q) {
+            $('q').focus();
+            Suite.toast('Type a movie name first', 'info');
+            return;
+        }
+        const id = ++state.reqId;
+        state.query = q; state.best = true; state.elapsed = 0;
+        state.results = []; state.sort = 'score'; state.provider = 'all';
+        $('q').value = q; syncInput();
+        try { history.replaceState(null, '', location.pathname + '?q=' + encodeURIComponent(q)); } catch (e) {}
+        setTitle(q);
+        setCompact(true);
+
+        $('idleWrap').classList.add('hidden');
+        $('browseWrap').classList.add('hidden');
+        const wrap = $('resultsWrap');
+        wrap.classList.remove('hidden');
+        wrap.className = 'f-list';
+        showToolbar('search');
+        $('sortSeg').classList.add('hidden');
+        $('providerSel').classList.add('hidden');
+        $('fCount').innerHTML = `Finding the best link for <em>“${esc(q)}”</em>…`;
+        $('fCountSub').textContent = 'Comparing the top copies…';
+        wrap.innerHTML = skeletonCards(2);
+
+        const t0 = performance.now();
+        try {
+            const data = await Suite.api('/api/best?q=' + encodeURIComponent(q));
+            if (id !== state.reqId) return;
+            state.elapsed = (performance.now() - t0) / 1000;
+            if (data && data.magnet) {
+                state.results = [data];
+                buildProviderOptions();
+                renderResults();
+                const ok = await Suite.copyText(data.magnet);
+                Suite.toast(ok
+                    ? `Best link copied — ${fmtNum(data.seeders)} seeders`
+                    : 'Found the best copy — press Copy link to grab it',
+                    ok ? 'success' : 'info');
+            } else {
+                state.results = [];
+                renderResults();
+            }
+        } catch (e) {
+            if (id !== state.reqId) return;
+            renderError('Couldn’t find the best link', e.message, 'search');
+        }
+    }
+
+    /* ── Browse popular ──────────────────────────────────────────────────── */
+    function browseCard(m, i) {
+        const info = Suite.parseMediaName(m.full_title || m.title || '');
+        const title = info.title || m.title || 'Untitled';
+        const initial = (title.match(/[a-z0-9]/i) || [' '])[0].toUpperCase();
+        const art = Suite.posterArt(title + '|' + (info.year || ''));
+        const watch = watchUrl(m.magnet);
+        const q = prettyQuality(info.quality);
+        const seeders = Number(m.seeders) || 0;
+        return `<article class="b-card" style="animation-delay:${Math.min(i * 35, 300)}ms">
+            <div class="b-art" style="${art.style}" role="button" tabindex="0" data-browse-search="${esc(title)}" aria-label="See all copies of ${esc(title)}">
+                <span class="b-mono" aria-hidden="true">${esc(initial)}</span>
+                <span class="b-art-top"><span class="badge${q ? ' badge-accent' : ''}">${esc(q || m.provider || 'Movie')}</span></span>
+                <span class="b-play"><i data-ic="play"></i></span>
+                <span class="b-art-info">
+                    <span class="b-art-title">${esc(title)}</span>
+                    <span class="b-art-meta">${info.year ? `${info.year} <span class="dot"></span> ` : ''}${seeders ? `${fmtNum(seeders)} seeded` : 'No seeds yet'}</span>
+                </span>
+            </div>
+            <div class="b-body">
+                <div class="b-meta">
+                    <span><span class="f-dot ${provClass(m.provider)}"></span>${esc(m.provider || 'Unknown')}</span>
+                    <span class="grow"></span>
+                    <span>${esc(m.size || '—')}</span>
+                </div>
+                <div class="b-actions">
+                    <a class="btn btn-primary btn-sm" href="${esc(watch)}" title="Start streaming in Movies"><i data-ic="play"></i> Watch</a>
+                    <button type="button" class="btn btn-soft btn-sm btn-icon" data-browse-search="${esc(title)}" title="See all copies of ${esc(title)}" aria-label="See all copies of ${esc(title)}"><i data-ic="search"></i></button>
+                    <button type="button" class="btn btn-soft btn-sm btn-icon" data-copy-btn data-magnet="${esc(m.magnet || '')}" title="Copy magnet link" aria-label="Copy magnet link"><i data-ic="link"></i></button>
+                </div>
+            </div>
+        </article>`;
+    }
+
+    function renderBrowse() {
+        const wrap = $('browseWrap');
+        if (!state.browse.length) {
+            wrap.innerHTML = `<div class="f-state">${emptyStateHtml({
+                icon: 'film', title: 'Popular movies are slow right now',
+                text: 'Search for a movie by name instead, or try again in a moment.',
+                retry: 'browse', retryLabel: 'Retry browse'
+            })}</div>`;
+            Suite.hydrateIcons(wrap);
+            return;
+        }
+        wrap.innerHTML = `<div class="f-browse">${state.browse.map(browseCard).join('')}</div>`;
+        Suite.hydrateIcons(wrap);
+    }
+
+    async function runBrowse(force) {
+        const id = ++state.reqId;
+        state.mode = 'browse'; state.best = false; state.query = '';
+        try { history.replaceState(null, '', location.pathname); } catch (e) {}
+        setTitle('Popular movies');
+        setCompact(true);
+        $('idleWrap').classList.add('hidden');
+        $('resultsWrap').classList.add('hidden');
+        $('browseWrap').classList.remove('hidden');
+        showToolbar('browse');
+        $('q').value = ''; syncInput();
+
+        if (!force && state.browse.length) {
+            $('fCount').textContent = 'Popular right now';
+            $('fCountSub').textContent = `${state.browse.length} movies · click one to see every copy`;
+            renderBrowse();
+            return;
+        }
+
+        $('fCount').textContent = 'Popular right now';
+        $('fCountSub').textContent = 'Loading popular movies…';
+        $('browseWrap').innerHTML = skeletonBrowse(10);
+
+        const t0 = performance.now();
+        try {
+            const data = await Suite.api('/api/browse?limit=20');
+            if (id !== state.reqId) return;
+            state.browse = Array.isArray(data) ? data : [];
+            $('fCountSub').textContent = state.browse.length
+                ? `${state.browse.length} movies · click one to see every copy`
+                : '';
+            renderBrowse();
+        } catch (e) {
+            if (id !== state.reqId) return;
+            renderError('Browse failed', e.message, 'browse');
+        }
+    }
+
+    /* ── Copy magnet ─────────────────────────────────────────────────────── */
+    async function handleCopy(btn) {
+        const magnet = btn.dataset.magnet || '';
+        if (!magnet) return;
+        const ok = await Suite.copyText(magnet);
+        if (!ok) { Suite.toast('Couldn’t copy — your browser blocked clipboard access', 'error'); return; }
+        Suite.toast('Magnet link copied to clipboard', 'success');
+        if (btn.dataset.busy === '1') return;
+        btn.dataset.busy = '1';
+        const prev = btn.innerHTML;
+        const wasIcon = btn.classList.contains('btn-icon');
+        btn.classList.add('copied');
+        btn.innerHTML = Suite.icon('check') + (wasIcon ? '' : '<span>Copied</span>');
+        setTimeout(() => {
+            btn.classList.remove('copied');
+            btn.innerHTML = prev;
+            delete btn.dataset.busy;
+        }, 1700);
+    }
+
+    /* ── Event wiring ────────────────────────────────────────────────────── */
+    $('searchForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        runSearch($('q').value);
+    });
+    $('q').addEventListener('input', syncInput);
+    $('q').addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            if ($('q').value) { $('q').value = ''; syncInput(); }
+            else $('q').blur();
+        }
+    });
+    $('clearBtn').addEventListener('click', () => {
+        $('q').value = ''; syncInput(); $('q').focus();
+    });
+    $('bestBtn').addEventListener('click', runBest);
+    $('browseBtn').addEventListener('click', () => runBrowse(false));
+    $('browseRefresh').addEventListener('click', () => runBrowse(true));
+
+    $('sortSeg').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-sort]');
+        if (!b) return;
+        state.sort = b.dataset.sort;
+        renderResults();
+    });
+    $('providerSel').addEventListener('change', () => {
+        state.provider = $('providerSel').value;
+        renderResults();
+    });
+
+    document.addEventListener('click', (e) => {
+        const qbtn = e.target.closest('[data-q]');
+        if (qbtn) {
+            const q = qbtn.dataset.q || '';
+            $('q').value = q; syncInput();
+            runSearch(q);
+            return;
+        }
+        const cp = e.target.closest('[data-copy-btn]');
+        if (cp) { e.preventDefault(); handleCopy(cp); return; }
+        const bs = e.target.closest('[data-browse-search]');
+        if (bs) {
+            const q = bs.dataset.browseSearch || '';
+            $('q').value = q; syncInput();
+            runSearch(q);
+            try { $('toolbar').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err) {}
+            return;
+        }
+        const retry = e.target.closest('[data-retry]');
+        if (retry) {
+            if (retry.dataset.retry === 'browse') runBrowse(true);
+            else if (state.query) runSearch(state.query);
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        const t = e.target;
+        const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+        if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            e.preventDefault();
+            $('q').focus();
+            $('q').select();
+            return;
+        }
+        if ((e.key === 'Enter' || e.key === ' ') && t && t.classList && t.classList.contains('b-art') && t.dataset.browseSearch) {
+            e.preventDefault();
+            t.click();
+        }
+    });
+
+    window.addEventListener('popstate', () => {
+        let q = '';
+        try { q = new URLSearchParams(location.search).get('q') || ''; } catch (e) {}
+        if (q) { $('q').value = q; syncInput(); runSearch(q); }
+        else showIdle(false);
+    });
+
+    /* ── Init ────────────────────────────────────────────────────────────── */
+    Suite.hydrateIcons(document);
+    syncInput();
+    (function initFromUrl() {
+        let q = '';
+        try { q = new URLSearchParams(location.search).get('q') || ''; } catch (e) {}
+        if (q) {
+            $('q').value = q; syncInput();
+            runSearch(q);
+        } else {
+            showIdle(false);
+        }
+    })();
+})();
 </script>
-
 </body>
 </html>

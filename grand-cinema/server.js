@@ -8,7 +8,7 @@ import fs           from 'fs';
 import os           from 'os';
 import multer       from 'multer';
 import trash        from 'trash';
-import { randomUUID } from 'crypto';
+import { randomUUID, createHash } from 'crypto';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 
@@ -24,6 +24,8 @@ const __dirname  = path.dirname(__filename);
 const PORT            = 5555;
 const DOWNLOADS_DIR   = path.join(__dirname, 'downloads');
 const UPLOADS_DIR     = path.join(__dirname, 'uploads');
+const SHARED_DIR      = path.join(__dirname, '..', 'shared');
+const TRANSCODE_DIR   = path.join(__dirname, '.stream-cache');
 const STATE_FILE      = path.join(__dirname, 'state.json');
 const CONNECT_TIMEOUT = 60_000;
 const RESTORE_TIMEOUT = 45_000;
@@ -61,39 +63,69 @@ const isVideo  = (name) => VIDEO_EXTS.has(fileExt(name));
 const toMp4 = (name) => name.replace(/\.[^.]+$/, '') + '.mp4';
 
 // Transcode relay: for browser-unsafe files, run ffmpeg once and cache the
-// result next to the source. Streams the resulting file with range support.
-const transcodeCache = new Map(); // fullPath -> mp4Path
+// result in TRANSCODE_DIR (outside downloads/, so cached files never show up
+// as duplicate library entries). Three tiers:
+//   1. remux (copy video + audio)              — near-instant for h264/hevc/aac in MKV
+//   2. copy video, convert audio to AAC        — fast, fixes DTS/AC3/TrueHD soundtracks
+//   3. full H.264/AAC transcode                — slow fallback for exotic codecs
+const COPY_VIDEO = new Set(['h264', 'hevc', 'vp9', 'av1', 'vp8']);
+const COPY_AUDIO = new Set(['aac', 'mp3', 'opus', 'vorbis', 'flac']);
+const transcodeCache = new Map(); // cachePath -> Promise<cachePath>
+
+async function probeMedia(fullPath) {
+    try {
+        const { stdout } = await execFileAsync('ffprobe', [
+            '-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', fullPath
+        ], { maxBuffer: 16 * 1024 * 1024 });
+        return JSON.parse(stdout);
+    } catch { return null; }
+}
 
 async function ensureTranscoded(fullPath) {
     if (!toMatroskaSafe(fullPath)) return fullPath;
-    const mp4Path = toMp4(fullPath);
+    fs.mkdirSync(TRANSCODE_DIR, { recursive: true });
+    const key = createHash('sha1').update(fullPath).digest('hex').slice(0, 16);
+    const mp4Path = path.join(TRANSCODE_DIR, `${key}.mp4`);
     if (fs.existsSync(mp4Path) && fs.statSync(mp4Path).size > 0) return mp4Path;
+    if (transcodeCache.has(mp4Path)) return transcodeCache.get(mp4Path);
 
-    // Mark inflight to avoid duplicate jobs for the same file
-    const key = fullPath;
-    if (transcodeCache.has(key)) {
-        const p = transcodeCache.get(key);
-        if (p && !p.done) await p; // wait for concurrent callers
-        if (fs.existsSync(mp4Path)) return mp4Path;
-    }
     const job = (async () => {
+        const info = await probeMedia(fullPath);
+        const streams = info?.streams ?? [];
+        const v = streams.find(s => s.codec_type === 'video' && s.disposition?.attached_pic !== 1);
+        const a = streams.find(s => s.codec_type === 'audio');
+        const vcodec = (v?.codec_name ?? '').toLowerCase();
+        const acodec = (a?.codec_name ?? '').toLowerCase();
+        const copyVideo = COPY_VIDEO.has(vcodec);
+        const copyAudio = !a || COPY_AUDIO.has(acodec);
+        const args = ['-y', '-loglevel', 'error', '-i', fullPath, '-map', '0:v:0', '-sn', '-dn'];
+        if (a) args.push('-map', '0:a:0');
+        if (copyVideo) {
+            args.push('-c:v', 'copy');
+            if (vcodec === 'hevc') args.push('-tag:v', 'hvc1');
+        } else {
+            args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p');
+        }
+        if (a) {
+            if (copyAudio && copyVideo) args.push('-c:a', 'copy');
+            else args.push('-c:a', 'aac', '-b:a', '192k', '-ac', '2');
+        }
+        const tmpPath = `${mp4Path}.${process.pid}.part.mp4`;
+        args.push('-movflags', '+faststart', tmpPath);
+        const tier = copyVideo ? (copyAudio ? 'remux' : 'video-copy + AAC audio') : 'full H.264 transcode';
+        console.log(`[transcode] ${tier}: ${path.basename(fullPath)}`);
         try {
-            await execFileAsync('ffmpeg', [
-                '-y', '-loglevel', 'error',
-                '-i', fullPath,
-                '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23',
-                '-c:a', 'aac', '-b:a', '192k',
-                '-movflags', '+faststart',
-                mp4Path
-            ], { maxBuffer: 1024 * 1024 * 1024 });
+            await execFileAsync('ffmpeg', args, { maxBuffer: 64 * 1024 * 1024 });
+            fs.renameSync(tmpPath, mp4Path);
             return mp4Path;
         } catch (e) {
-            console.error('[transcode] failed for', fullPath, '-', e.message);
-            throw e;
+            try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch {}
+            console.error('[transcode] failed for', fullPath, '-', e.message?.slice(0, 300));
+            throw new Error('Could not prepare this file for browser playback');
         }
     })();
-    transcodeCache.set(key, job);
-    job.finally(() => {}).catch(() => {});
+    transcodeCache.set(mp4Path, job);
+    job.catch(() => transcodeCache.delete(mp4Path));
     return job;
 }
 const mimeFor  = (name) => MIME_MAP[fileExt(name)] ?? 'video/mp4';
@@ -179,23 +211,36 @@ function processFiles(files) {
 function streamRange(req, res, totalSize, streamFactory, mimeType) {
     const range = req.headers.range;
 
-    res.setHeader('Accept-Ranges',       'bytes');
-    res.setHeader('Content-Type',        mimeType);
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('Content-Type', mimeType);
     res.setHeader('Content-Disposition', 'inline');
+    res.setHeader('Cache-Control', 'no-store');
 
     if (!range) {
         res.setHeader('Content-Length', totalSize);
         res.status(200);
-        pump(streamFactory(), res);
+        pump(streamFactory(), res, () => {});
         return;
     }
 
-    const [sStr, eStr] = range.replace(/bytes=/, '').split('-');
-    const start = parseInt(sStr, 10);
-    const end   = eStr ? parseInt(eStr, 10) : totalSize - 1;
-
-    if (start >= totalSize || end >= totalSize || start > end) {
-        res.status(416).setHeader('Content-Range', `bytes */${totalSize}`).end();
+    const m = /^bytes=(\d*)-(\d*)$/.exec(String(range).trim());
+    if (!m || (m[1] === '' && m[2] === '')) {
+        res.writeHead(416, { 'Content-Range': `bytes */${totalSize}` });
+        res.end();
+        return;
+    }
+    let start, end;
+    if (m[1] === '') {                      // suffix range: last N bytes
+        const suffix = parseInt(m[2], 10);
+        start = Math.max(0, totalSize - suffix);
+        end = totalSize - 1;
+    } else {
+        start = parseInt(m[1], 10);
+        end = m[2] === '' ? totalSize - 1 : Math.min(parseInt(m[2], 10), totalSize - 1);
+    }
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= totalSize || start > end) {
+        res.writeHead(416, { 'Content-Range': `bytes */${totalSize}` });
+        res.end();
         return;
     }
 
@@ -203,7 +248,7 @@ function streamRange(req, res, totalSize, streamFactory, mimeType) {
         'Content-Range':  `bytes ${start}-${end}/${totalSize}`,
         'Content-Length': end - start + 1,
     });
-    pump(streamFactory(start, end), res);
+    pump(streamFactory(start, end), res, () => {});
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -519,8 +564,13 @@ const NETWORK_IP = getNetworkIP();
 const upload = multer({ dest: UPLOADS_DIR });
 const app    = express();
 app.use(express.json());
+fs.mkdirSync(TRANSCODE_DIR, { recursive: true });
 
 // ─── Static ──────────────────────────────────────────────────────────────────
+
+app.use('/shared', express.static(SHARED_DIR, { maxAge: '5m' }));
+app.get('/favicon.ico', (_req, res) => res.sendFile(path.join(SHARED_DIR, 'favicon.svg')));
+app.get('/favicon.svg', (_req, res) => res.sendFile(path.join(SHARED_DIR, 'favicon.svg')));
 
 app.get('/', (req, res) => {
     res.setHeader('Cache-Control', 'no-cache');
@@ -551,7 +601,10 @@ app.use('/cinema', (req, res) => {
 // ─── Settings ────────────────────────────────────────────────────────────────
 
 app.get('/api/settings', (_req, res) =>
-    res.json({ downloadLimitKBps, networkIP: NETWORK_IP, port: PORT })
+    res.json({
+        downloadLimitKBps, networkIP: NETWORK_IP, port: PORT,
+        subtitleConfigured: !!(settings.subtitleUsername && settings.subtitleApiKey)
+    })
 );
 
 app.post('/api/settings', (req, res) => {
@@ -710,15 +763,19 @@ app.get('/api/torrent/:hash/stream/:index', async (req, res) => {
         : path.join(DOWNLOADS_DIR, file.path);
 
     if (toMatroskaSafe(file.name)) {
-        const mp4 = await ensureTranscoded(srcPath);
-        const stat = fs.statSync(mp4);
-        return streamRange(
-            req, res, stat.size,
-            (start, end) => start !== undefined
-                ? fs.createReadStream(mp4, { start, end })
-                : fs.createReadStream(mp4),
-            'video/mp4'
-        );
+        try {
+            const mp4 = await ensureTranscoded(srcPath);
+            const stat = fs.statSync(mp4);
+            return streamRange(
+                req, res, stat.size,
+                (start, end) => start !== undefined
+                    ? fs.createReadStream(mp4, { start, end })
+                    : fs.createReadStream(mp4),
+                'video/mp4'
+            );
+        } catch (e) {
+            return res.status(503).send(e.message || 'Transcode failed');
+        }
     }
 
     streamRange(
@@ -762,6 +819,14 @@ app.get('/api/torrent/:hash/download/:index', (req, res) => {
 app.get('/api/library', (_req, res) => {
     const entries = [...library.values()]
         .filter(e => fs.existsSync(e.fullPath))
+        .map(e => {
+            // Keep size in sync with disk (state may hold stale values).
+            try {
+                const st = fs.statSync(e.fullPath);
+                if (st.size !== e.size) e.size = st.size;
+            } catch {}
+            return e;
+        })
         .sort((a, b) => b.addedAt - a.addedAt);
     res.json(entries);
 });
@@ -783,7 +848,11 @@ app.get('/api/library/:id/stream', async (req, res) => {
     const e = library.get(req.params.id);
     if (!e || !fs.existsSync(e.fullPath)) return res.status(404).send('not found');
 
-    const mp4 = toMatroskaSafe(e.fullPath) ? await ensureTranscoded(e.fullPath) : e.fullPath;
+    let mp4 = e.fullPath;
+    if (toMatroskaSafe(e.fullPath)) {
+        try { mp4 = await ensureTranscoded(e.fullPath); }
+        catch (err) { return res.status(503).send(err.message || 'Transcode failed'); }
+    }
     const stat = fs.statSync(mp4);
     streamRange(
         req, res, stat.size,
@@ -821,12 +890,23 @@ app.get('/api/library/:id/subtitles', (req, res) => {
     const e = library.get(req.params.id);
     if (!e || !fs.existsSync(e.fullPath)) return res.status(404).send('not found');
     const dir = path.dirname(e.fullPath);
-    const base = path.basename(e.fullPath, path.extname(e.fullPath));
-    let subs = [];
-    try {
-        subs = fs.readdirSync(dir).filter(f => isSubtitle(f) && f.toLowerCase().startsWith(base.toLowerCase()));
-    } catch {}
-    res.json(subs.map(f => ({ name: f, url: `/api/library/${req.params.id}/subtitle/${encodeURIComponent(f)}` })));
+    const base = path.basename(e.fullPath, path.extname(e.fullPath)).toLowerCase();
+    let files = [];
+    try { files = fs.readdirSync(dir); } catch {}
+    const subs = [];
+    for (const f of files) {
+        if (!isSubtitle(f)) continue;
+        const stem = f.slice(0, -fileExt(f).length).toLowerCase();
+        const norm = stem.replace(/[._-]+/g, ' ').trim();
+        const baseNorm = base.replace(/[._-]+/g, ' ').trim();
+        const baseRoot = baseNorm.split(/\s+(19|20)\d{2}\b/)[0].trim();
+        // sidecar is a sibling of the video: startswith the video's basename, or shares the movie title
+        if (stem.startsWith(base) || base.startsWith(stem) || (baseRoot.length > 2 && norm.startsWith(baseRoot))) {
+            subs.push({ name: f, url: `/api/library/${req.params.id}/subtitle/${encodeURIComponent(f)}` });
+        }
+    }
+    subs.sort((a, b) => a.name.localeCompare(b.name));
+    res.json(subs);
 });
 
 app.get('/api/library/:id/subtitle/:file', (req, res) => {
@@ -894,44 +974,76 @@ async function opsubLogin() {
     return null;
 }
 
+async function searchOnlineSubtitles(query) {
+    const token = await opsubLogin();
+    if (!token || !query) return [];
+    const run = async (q) => {
+        const url = new URL('https://api.opensubtitles.com/api/v1/subtitles');
+        url.searchParams.set('query', q);
+        url.searchParams.set('languages', 'en');
+        const rr = await fetch(url, {
+            headers: {
+                Authorization: 'Bearer ' + token,
+                'Api-Key': settings.subtitleApiKey,
+                'User-Agent': 'Grand Cinema Subtitle Search'
+            }
+        });
+        if (!rr.ok) return [];
+        const data = await rr.json();
+        return data.data || [];
+    };
+    try {
+        let subs = await run(query);
+        // "Movie 1997" often yields nothing even though "Movie" has plenty of results.
+        const stripped = query.replace(/\b(19|20)\d{2}\b/g, '').replace(/\s+/g, ' ').trim();
+        if (!subs.length && stripped && stripped !== query) subs = await run(stripped);
+        const seen = new Set();
+        const rawList = [];
+        for (const s of subs) {
+            const attrs = s.attributes || {};
+            const file = attrs.files?.[0] || {};
+            const fileId = file.file_id;
+            if (!fileId || seen.has(fileId)) continue;
+            seen.add(fileId);
+            const release = attrs.release || file.file_name || '';
+            rawList.push({
+                id: s.id || fileId,
+                filename: file.file_name || release || 'subtitle.srt',
+                release,
+                language: String(attrs.language || 'en').toUpperCase(),
+                url: attrs.url || null,
+                source: 'online',
+                fileId,
+                downloads: attrs.download_count ?? 0,
+                ratings: attrs.ratings ?? 0
+            });
+        }
+        // Keep entries that actually mention the requested title (drops fuzzy misfires like
+        // "Beverly Hills Family Robinson" when searching "Beverly Hills Ninja"), then put the
+        // most-downloaded subtitle first so auto-selection picks a trusted file.
+        const stop = new Set(['the', 'a', 'an', 'of', 'and', 'or', 'in', 'on', 'to', 'for', 'at', 'by', 'with', 'from', 'part', 'movie', 'film']);
+        const tokens = String(query || '').toLowerCase().replace(/[’']/g, '').split(/[^a-z0-9]+/)
+            .filter(t => t && !/^(19|20)\d{2}$/.test(t) && !stop.has(t));
+        const norm = (s) => ' ' + String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+        let list = rawList;
+        if (tokens.length) {
+            const relevant = rawList.filter(o => {
+                const hay = norm(o.release + ' ' + o.filename);
+                return tokens.every(t => t.length <= 3 ? hay.includes(' ' + t + ' ') : hay.includes(t));
+            });
+            if (relevant.length) list = relevant;
+        }
+        list.sort((a, b) => (b.downloads || 0) - (a.downloads || 0) || String(a.filename).localeCompare(String(b.filename)));
+        return list.slice(0, 20);
+    } catch { return []; }
+}
+
 app.get('/api/subtitles/search', async (req, res) => {
     const q = (req.query.q || '').trim();
     const list = [];
 
     // 1) Online OpenSubtitles search (API key required)
-    if (q) {
-        const token = await opsubLogin();
-        if (token) {
-            try {
-                const url = new URL('https://api.opensubtitles.com/api/v1/subtitles');
-                url.searchParams.set('query', q);
-                url.searchParams.set('languages', 'en');
-                const rr = await fetch(url, {
-                    headers: {
-                        Authorization: 'Bearer ' + token,
-                        'Api-Key': settings.subtitleApiKey,
-                        'User-Agent': 'Grand Cinema Subtitle Search'
-                    }
-                });
-                const data = await rr.json();
-                const subs = data.data || data || [];
-                subs.slice(0, 12).forEach(s => {
-                    const attrs = s.attributes || {};
-                    const fileId = attrs.files?.[0]?.file_id;
-                    list.push({
-                        id: s.id || s.IDSubtitleFile || s.IDSubtitle,
-                        filename: (attrs.files?.[0]?.file_name) || attrs.release || s.SubFileName || s.file_name || 'subtitle.srt',
-                        release: attrs.release || (attrs.files?.[0]?.file_name || ''),
-                        language: (attrs.language || s.SubLanguageID || s.language || 'eng').toUpperCase(),
-                        url: attrs.url || null,
-                        source: 'online',
-                        fileId,
-                        release: attrs.release || ''
-                    });
-                });
-            } catch (e) { /* fall through to embedded */ }
-        }
-    }
+    if (q) list.push(...await searchOnlineSubtitles(q));
 
     // 2) Embedded subtitles from active torrents
     for (const t of [...activeTorrents.values()]) {
@@ -946,10 +1058,6 @@ app.get('/api/subtitles/search', async (req, res) => {
                 source: 'embedded'
             });
         });
-    }
-
-    if (!list.length) {
-        list.push({ id: 'manual', filename: '(no results — paste a .srt/.vtt URL below)', language: '—', url: null, source: 'manual' });
     }
 
     res.json(list);
@@ -980,26 +1088,34 @@ app.all('/api/subtitles/download-online', async (req, res) => {
     }
 });
 
-// Proxy a subtitle download so we can serve it as text/vtt or x-subrip
+// Decode subtitle bytes → UTF-8 string (handles BOMs & legacy Windows-1252 files)
+function decodeSubtitleBuffer(buf) {
+    if (buf.length >= 2 && buf[0] === 0xFF && buf[1] === 0xFE) return new TextDecoder('utf-16le').decode(buf);
+    if (buf.length >= 2 && buf[0] === 0xFE && buf[1] === 0xFF) return new TextDecoder('utf-16be').decode(buf);
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/^\uFEFF/, ''); }
+    catch { return new TextDecoder('windows-1252').decode(buf); }
+}
+
+// Proxy / normalize a subtitle download. Relative URLs are resolved locally.
 app.get('/api/subtitles/download', async (req, res) => {
-    const url = req.query.url;
+    let url = req.query.url;
     if (!url) return res.status(400).json({ error: 'url required' });
+    url = String(url);
+    if (url.startsWith('/')) url = `http://127.0.0.1:${PORT}${url}`;
+    else if (!/^https?:\/\//i.test(url)) return res.status(400).json({ error: 'url must be http(s) or site-relative' });
 
     try {
         const rr = await fetch(url, {
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36'
-            }
+            headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36' }
         });
-        if (!rr.ok) return res.status(rr.status).send('download failed');
+        if (!rr.ok) return res.status(502).json({ error: `subtitle source returned ${rr.status}` });
 
-        const ct = rr.headers.get('content-type') || '';
-        const isVtt = url.toLowerCase().endsWith('.vtt') || ct.includes('vtt');
         const buf = Buffer.from(await rr.arrayBuffer());
-
-        res.setHeader('Content-Type', isVtt ? 'text/vtt' : 'application/x-subrip');
+        const text = decodeSubtitleBuffer(buf);
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
         res.setHeader('Access-Control-Allow-Origin', '*');
-        res.send(buf);
+        res.send(text);
     } catch (e) {
         res.status(502).json({ error: 'subtitle download error: ' + e.message });
     }

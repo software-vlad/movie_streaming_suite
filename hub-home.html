@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Movie Night — Home</title>
+    <link rel="icon" href="/shared/favicon.svg" type="image/svg+xml">
+    <script>try { document.documentElement.setAttribute('data-theme', localStorage.getItem('suite-theme') || 'light'); } catch (e) {}</script>
+    <link rel="stylesheet" href="/shared/suite.css">
+    <style>
+        /* ══════════════════════ Hero ══════════════════════ */
+        .hub-page { padding-top: 34px; }
+        .hub-page > section { margin-top: 48px; }
+        .hero { display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr); gap: clamp(24px, 4vw, 56px); align-items: center; padding: 18px 0 8px; }
+        .hero-title { font-size: clamp(38px, 5.2vw, 66px); line-height: 1.02; letter-spacing: -.045em; font-weight: 840; margin: 18px 0 20px; }
+        .hero-title .grad { background: linear-gradient(100deg, var(--accent) 8%, var(--accent-2) 95%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .hero-sub { font-size: clamp(15px, 1.35vw, 17px); line-height: 1.62; color: var(--text-2); max-width: 540px; margin-bottom: 28px; }
+        .hero-cta { display: flex; flex-wrap: wrap; gap: 10px; }
+        .hero-trust { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 26px; color: var(--muted); font-size: 12.5px; font-weight: 560; }
+        .hero-trust span { display: inline-flex; align-items: center; gap: 6px; }
+        .hero-trust .ic { width: 14px; height: 14px; color: var(--good); vertical-align: 0; }
+
+        .hero-panel {
+            border-radius: 26px; padding: 16px;
+            background: radial-gradient(130% 100% at 100% 0%, var(--accent-soft), transparent 55%), linear-gradient(180deg, rgba(255, 255, 255, .03), transparent 40%), var(--surface);
+            border: 1px solid var(--border); box-shadow: var(--shadow-md);
+            display: flex; flex-direction: column; gap: 14px;
+        }
+        .hero-feature { position: relative; border-radius: 18px; overflow: hidden; aspect-ratio: 16 / 9.4; background: var(--surface-2); }
+        .feature-art { position: absolute; inset: 0; display: block; isolation: isolate; }
+        .feature-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .32) 0%, transparent 28%, transparent 46%, rgba(0, 0, 0, .84) 100%); }
+        .feature-mono { position: absolute; right: -14px; top: -54px; font-family: var(--font-display); font-size: 236px; font-weight: 880; line-height: 1; letter-spacing: -.09em; color: rgba(255, 255, 255, .11); user-select: none; transition: transform .5s var(--ease); }
+        .feature-art:hover .feature-mono { transform: scale(1.05); }
+        .feature-top { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; gap: 6px; flex-wrap: wrap; z-index: 2; }
+        .feature-top .badge { background: rgba(8, 9, 13, .5); color: #fff; border-color: rgba(255, 255, 255, .16); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+        .feature-top .badge-accent { background: var(--accent); border-color: transparent; }
+        .feature-body { position: absolute; left: 18px; right: 86px; bottom: 16px; z-index: 2; color: #fff; }
+        .feature-title { font-family: var(--font-display); font-size: clamp(20px, 2vw, 26px); font-weight: 800; letter-spacing: -.025em; line-height: 1.15; text-shadow: 0 2px 16px rgba(0, 0, 0, .55); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .feature-meta { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 7px; font-size: 12.5px; font-weight: 600; color: rgba(255, 255, 255, .72); }
+        .feature-meta .dot, .recent-meta .dot { width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: .55; display: inline-block; }
+        .feature-play { position: absolute; right: 16px; bottom: 16px; z-index: 2; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .95); color: #0b0c11; box-shadow: 0 12px 30px rgba(0, 0, 0, .45); transition: transform var(--med), background var(--fast); }
+        .feature-play .ic { width: 22px; height: 22px; margin-left: 2px; vertical-align: 0; }
+        .feature-art:hover .feature-play { transform: scale(1.08); background: #fff; }
+
+        .feature-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 24px; }
+        .feature-empty-ic { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-3); color: var(--accent); margin-bottom: 6px; }
+        .feature-empty-ic .ic { width: 22px; height: 22px; vertical-align: 0; }
+        .feature-empty b { font-family: var(--font-display); font-size: 17px; font-weight: 750; letter-spacing: -.015em; }
+        .feature-empty span:not(.feature-empty-ic) { color: var(--text-2); font-size: 13px; max-width: 330px; line-height: 1.5; }
+        .feature-empty .btn { margin-top: 10px; }
+        .feature-empty code { font-family: var(--mono); font-size: 11.5px; background: var(--surface-2); padding: 1px 6px; border-radius: 6px; color: var(--text); }
+
+        .hero-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+        .hstat { padding: 13px 14px; border-radius: 15px; background: var(--surface-2); border: 1px solid var(--border); min-width: 0; }
+        .hstat-label { font-size: 10.5px; font-weight: 750; letter-spacing: .085em; text-transform: uppercase; color: var(--muted); }
+        .hstat-value { font-family: var(--font-display); font-size: clamp(19px, 2vw, 24px); font-weight: 800; letter-spacing: -.03em; margin-top: 5px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .hstat-sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        /* ══════════════════════ Recently added ══════════════════════ */
+        .recent-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+        .recent-card { display: block; border-radius: 18px; overflow: hidden; border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-sm); transition: transform var(--med), border-color var(--med), box-shadow var(--med); animation: suite-fade-up .4s var(--ease) both; }
+        .recent-card:hover { transform: translateY(-4px); border-color: var(--border-strong); box-shadow: var(--shadow-md); }
+        .recent-art { position: relative; aspect-ratio: 16 / 9.8; isolation: isolate; display: block; }
+        .recent-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .06) 0%, transparent 34%, rgba(0, 0, 0, .84) 100%); z-index: 1; }
+        .recent-art .poster-mono { position: absolute; right: -4px; top: -26px; z-index: 0; font-family: var(--font-display); font-size: 124px; font-weight: 860; letter-spacing: -.09em; line-height: 1; color: rgba(255, 255, 255, .11); user-select: none; transition: transform var(--med); }
+        .recent-card:hover .poster-mono { transform: scale(1.06); }
+        .recent-badge { position: absolute; top: 11px; left: 11px; z-index: 2; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+        .recent-art .play-orb { position: absolute; top: 44%; left: 50%; z-index: 2; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .94); color: #0b0c11; opacity: 0; transform: scale(.82); transition: opacity var(--med), transform var(--med); box-shadow: 0 10px 26px rgba(0, 0, 0, .5); }
+        .recent-art .play-orb .ic { width: 19px; height: 19px; margin-left: 2px; vertical-align: 0; }
+        .recent-card:hover .play-orb { opacity: 1; transform: scale(1); }
+        .recent-info { position: absolute; left: 13px; right: 13px; bottom: 11px; z-index: 2; color: #fff; }
+        .recent-title { font-family: var(--font-display); font-size: 15.5px; font-weight: 780; letter-spacing: -.015em; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; text-shadow: 0 1px 10px rgba(0, 0, 0, .55); }
+        .recent-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; font-size: 11.5px; font-weight: 600; color: rgba(255, 255, 255, .7); }
+
+        /* ══════════════════════ Apps ══════════════════════ */
+        .app-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+        .app-card {
+            position: relative; display: flex; flex-direction: column; gap: 16px; padding: 26px; border-radius: 22px;
+            background: linear-gradient(180deg, rgba(255, 255, 255, .025), transparent 42%), var(--surface);
+            border: 1px solid var(--border); box-shadow: var(--shadow-sm); overflow: hidden;
+            transition: transform var(--med), border-color var(--med), box-shadow var(--med);
+        }
+        .app-card::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 160px; background: radial-gradient(400px 160px at 12% 0%, var(--app-glow, rgba(255, 90, 79, .16)), transparent 70%); pointer-events: none; }
+        .app-card.finder { --app-glow: rgba(108, 174, 255, .17); }
+        .app-card:hover { transform: translateY(-3px); border-color: var(--border-strong); box-shadow: var(--shadow-md); }
+        .app-head { display: flex; align-items: center; gap: 14px; position: relative; }
+        .app-ic { width: 50px; height: 50px; border-radius: 15px; display: grid; place-items: center; flex: none; color: #fff; background: linear-gradient(140deg, var(--accent-hover), var(--accent-2)); box-shadow: var(--accent-shadow); }
+        .app-card.finder .app-ic { background: linear-gradient(140deg, #4f93ff, #8a6bff); box-shadow: 0 8px 24px -8px rgba(108, 140, 255, .55); }
+        .app-ic .ic { width: 24px; height: 24px; vertical-align: 0; }
+        .app-name { font-family: var(--font-display); font-size: 20px; font-weight: 790; letter-spacing: -.02em; }
+        .app-role { font-size: 12.5px; color: var(--muted); margin-top: 2px; font-weight: 560; }
+        .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); display: inline-block; }
+        .badge-good .status-dot { background: var(--good); }
+        .badge-bad .status-dot { background: var(--bad); }
+        .app-desc { color: var(--text-2); font-size: 14px; line-height: 1.62; position: relative; }
+        .app-feats { list-style: none; display: flex; flex-direction: column; gap: 8px; margin: 0; position: relative; }
+        .app-feats li { display: flex; align-items: flex-start; gap: 9px; font-size: 13.5px; color: var(--text-2); }
+        .app-feats .ic { width: 15px; height: 15px; margin-top: 3px; color: var(--good); flex: none; vertical-align: 0; }
+        .app-card.finder .app-feats .ic { color: var(--info); }
+        .app-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border); position: relative; }
+        .app-url { font-size: 11.5px; color: var(--muted); }
+
+        /* ══════════════════════ Steps / onboarding ══════════════════════ */
+        .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+        .step { display: flex; gap: 13px; padding: 18px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); }
+        .step-n { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; flex: none; background: var(--accent-soft); color: var(--accent); font-family: var(--mono); font-size: 13px; font-weight: 700; border: 1px solid var(--accent-border); }
+        .step b { font-size: 14px; font-weight: 700; display: block; margin-bottom: 3px; }
+        .step p { font-size: 12.5px; color: var(--text-2); line-height: 1.5; }
+
+        .onboard { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 26px; padding: 28px; align-items: center; border-radius: 22px; }
+        .onboard h2 { font-size: clamp(22px, 2.4vw, 28px); margin: 9px 0 8px; }
+        .onboard p { color: var(--text-2); font-size: 14px; line-height: 1.6; }
+        .onboard-steps { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; }
+        .onboard-steps li { padding: 15px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 9px; }
+        .onboard-steps li > span { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--accent); color: #fff; font-family: var(--mono); font-size: 12px; font-weight: 700; }
+        .onboard-steps b { font-size: 13.5px; display: block; margin-bottom: 3px; }
+        .onboard-steps p { font-size: 12.5px; margin: 0; line-height: 1.5; }
+
+        @media (max-width: 1080px) {
+            .recent-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 960px) {
+            .hero { grid-template-columns: 1fr; padding-bottom: 8px; }
+            .hero-panel { max-width: 640px; }
+            .onboard { grid-template-columns: 1fr; }
+            .steps { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 760px) {
+            .app-grid { grid-template-columns: 1fr; }
+            .hero-title { font-size: clamp(34px, 10vw, 46px); }
+            .hero-cta .btn { flex: 1 1 auto; }
+            .onboard-steps { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 520px) {
+            .recent-grid { grid-template-columns: 1fr; }
+            .feature-mono { font-size: 180px; }
+            .hstat { padding: 11px; }
+            .hstat-sub { display: none; }
+            .hub-page { padding-top: 24px; }
+            .hub-page > section { margin-top: 34px; }
+            .app-card { padding: 20px; }
+        }
+
+        /* ══════════════════════ Easy-to-read size pass ══════════════════════ */
+        .hub-page { padding-top: 40px; }
+        .hub-page > section { margin-top: 58px; }
+        .hero-sub { font-size: clamp(17px, 1.45vw, 20px); line-height: 1.6; max-width: 590px; margin-bottom: 30px; }
+        .hero-cta { gap: 14px; }
+        .hero-cta .btn { min-width: 280px; }
+        .hero-help { margin-top: 16px; font-size: 15.5px; color: var(--text-2); line-height: 1.55; }
+        .hero-help b { color: var(--text); font-weight: 750; }
+        .hero-trust { font-size: 14.5px; gap: 10px 24px; margin-top: 26px; }
+        .hero-trust .ic { width: 17px; height: 17px; }
+        .feature-play { width: 66px; height: 66px; }
+        .feature-play .ic { width: 28px; height: 28px; }
+        .recent-card { border-radius: 20px; }
+        .recent-art .play-orb { opacity: 1; transform: scale(1); width: 58px; height: 58px; margin: -29px 0 0 -29px; background: rgba(255, 255, 255, .97); }
+        .recent-art .play-orb .ic { width: 24px; height: 24px; }
+        .recent-title { font-size: 18px; }
+        .recent-meta { font-size: 13px; margin-top: 5px; }
+        .recent-badge { height: 30px; font-size: 13px; padding: 0 11px; }
+        .hstat { padding: 16px 16px; border-radius: 17px; }
+        .hstat-label { font-size: 12.5px; }
+        .hstat-value { font-size: clamp(24px, 2.3vw, 32px); margin-top: 6px; }
+        .hstat-sub { font-size: 13.5px; margin-top: 5px; }
+        .app-grid { gap: 24px; }
+        .app-card { padding: 30px; gap: 18px; border-radius: 24px; }
+        .app-ic { width: 60px; height: 60px; border-radius: 18px; }
+        .app-ic .ic { width: 30px; height: 30px; }
+        .app-name { font-size: 24px; }
+        .app-role { font-size: 14.5px; margin-top: 3px; }
+        .app-desc { font-size: 16.5px; line-height: 1.6; }
+        .app-feats { gap: 10px; }
+        .app-feats li { font-size: 15.5px; gap: 11px; }
+        .app-feats .ic { width: 18px; height: 18px; margin-top: 4px; }
+        .app-foot { padding-top: 18px; gap: 10px; }
+        .app-foot .btn { flex: 1 1 100%; height: 60px; padding: 0 26px; font-size: 18px; border-radius: 16px; }
+        .app-url { font-size: 13.5px; }
+        .steps { gap: 18px; }
+        .step { padding: 22px; border-radius: 18px; gap: 15px; }
+        .step-n { width: 42px; height: 42px; border-radius: 13px; font-size: 18px; }
+        .step b { font-size: 17.5px; margin-bottom: 5px; }
+        .step p { font-size: 14.5px; line-height: 1.55; }
+        .onboard { padding: 32px; gap: 30px; }
+        .onboard p { font-size: 16px; }
+        .onboard-steps li { padding: 18px; border-radius: 16px; gap: 11px; }
+        .onboard-steps li > span { width: 34px; height: 34px; border-radius: 10px; font-size: 15px; }
+        .onboard-steps b { font-size: 16px; }
+        .onboard-steps p { font-size: 14.5px; }
+        #openLibrary { height: 48px; padding: 0 20px; font-size: 15.5px; border-radius: 13px; }
+
+        /* Hub search gets its own row on phones so every control stays big and tappable */
+        @media (max-width: 760px) {
+            .topbar { height: auto; }
+            .topbar-inner { flex-wrap: wrap; height: auto; min-height: var(--header-h); padding-top: 8px; padding-bottom: 8px; row-gap: 8px; }
+            .topbar-spacer { display: none; }
+            .nav-pills { margin-left: auto; }
+            .topbar-search { order: 5; flex: 1 1 100%; max-width: none; }
+            .hero-cta .btn { flex: 1 1 100%; min-width: 0; }
+            .hub-page { padding-top: 20px; }
+            .hub-page > section { margin-top: 40px; }
+            .app-card { padding: 22px; }
+            .onboard { padding: 22px; }
+            .feature-play { width: 56px; height: 56px; }
+        }
+
+        /* ══════════════════════ Warm & friendly refresh ══════════════════════ */
+        .hero-title { letter-spacing: -.04em; font-weight: 870; }
+        .hero-title .grad { background: linear-gradient(96deg, var(--accent) 6%, #FF9838 96%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .hero-sub { color: var(--text-2); font-size: clamp(17px, 1.4vw, 20px); }
+        .hero-cta .btn { border-radius: 20px; }
+        .hero-help { background: var(--surface); border: 1.5px solid var(--border); border-radius: 16px; padding: 12px 16px; display: inline-block; box-shadow: var(--shadow-sm); }
+        .hero-help b { color: var(--accent); }
+        .hero-trust { color: var(--text-2); font-weight: 640; }
+        .hero-panel { background: var(--surface); border: 1.5px solid var(--border); border-radius: 32px; padding: 18px; box-shadow: var(--shadow-lg); }
+        .hero-feature { border-radius: 22px; }
+        .feature-play { background: #fff; color: var(--accent); }
+        .feature-play:hover { background: #fff; }
+        .feature-play .ic path { fill: currentColor; }
+        .feature-body { text-shadow: none; }
+        .feature-title { text-shadow: 0 2px 14px rgba(0, 0, 0, .65); }
+        .feature-meta { color: rgba(255, 255, 255, .86); }
+        .feature-top .badge { background: rgba(20, 10, 8, .55); color: #fff; }
+        .feature-top .badge-accent { background: var(--accent); }
+        .hstat { border: none; border-radius: 20px; padding: 14px 16px; }
+        .hstat:nth-child(1) { background: color-mix(in srgb, var(--accent) 11%, var(--surface-2)); }
+        .hstat:nth-child(2) { background: color-mix(in srgb, var(--good) 12%, var(--surface-2)); }
+        .hstat:nth-child(3) { background: color-mix(in srgb, var(--warn) 14%, var(--surface-2)); }
+        .hstat-label { color: var(--text-2); letter-spacing: .07em; }
+        .hstat-value { color: var(--text); }
+        .hstat-sub { color: var(--text-2); }
+        .recent-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 24px; box-shadow: var(--shadow-md); }
+        .recent-card:hover { transform: translateY(-5px) rotate(-.4deg); }
+        .recent-art .play-orb { background: #fff; color: var(--accent); }
+        .recent-art .play-orb .ic path { fill: currentColor; }
+        .recent-info { color: #fff; }
+        .recent-title { font-weight: 830; font-size: 19px; }
+        .recent-meta { color: rgba(255, 255, 255, .86); }
+        .feature-mono, .recent-art .poster-mono { color: rgba(255, 255, 255, .16); }
+        .app-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 28px; box-shadow: var(--shadow-md); }
+        .app-card::before { display: none; }
+        .app-card:hover { transform: translateY(-4px); }
+        .app-ic { border-radius: 20px; }
+        .app-card.cinema .app-ic { background: linear-gradient(150deg, #FF8A4C, #E8432B); box-shadow: 0 5px 0 -1px rgba(185, 46, 25, .4), 0 14px 24px -12px rgba(200, 55, 30, .7); }
+        .app-card.finder .app-ic { background: linear-gradient(150deg, #FFC44D, #FF8A2B); box-shadow: 0 5px 0 -1px rgba(190, 100, 15, .35), 0 14px 24px -12px rgba(220, 130, 30, .65); }
+        .app-name { font-size: 26px; font-weight: 860; letter-spacing: -.03em; }
+        .app-role { font-size: 15px; color: var(--text-2); font-weight: 620; }
+        .app-desc { font-size: 17px; line-height: 1.55; color: var(--text-2); }
+        .app-foot { border-top: 1.5px dashed var(--border); padding-top: 18px; }
+        .app-foot .btn { flex: 1 1 100%; height: 62px; font-size: 18.5px; border-radius: 19px; }
+        .step { background: var(--surface); border: 1.5px solid var(--border); border-radius: 24px; align-items: center; padding: 20px 22px; box-shadow: var(--shadow-sm); }
+        .step-n { width: 48px; height: 48px; border-radius: 50%; background: var(--accent); color: #fff; border: none; font-family: var(--font-display); font-size: 21px; font-weight: 870; box-shadow: 0 3px 0 var(--accent-edge); }
+        .step:nth-child(2) .step-n { background: #F2912B; box-shadow: 0 3px 0 #C5711A; }
+        .step:nth-child(3) .step-n { background: #1C9C69; box-shadow: 0 3px 0 #12754D; }
+        .step b { font-size: 19px; font-weight: 830; }
+        .step p { font-size: 15.5px; }
+        .onboard { background: var(--surface); border: 1.5px solid var(--border); border-radius: 28px; box-shadow: var(--shadow-md); }
+        .onboard h2 { font-weight: 860; letter-spacing: -.03em; }
+        .onboard p { font-size: 16px; color: var(--text-2); }
+        .onboard-steps li { background: var(--surface-2); border: 1.5px solid var(--border); border-radius: 18px; }
+        .onboard-steps li > span { border-radius: 50%; width: 34px; height: 34px; font-family: var(--font-display); font-weight: 830; }
+        .onboard-steps b { font-size: 17px; font-weight: 800; }
+        #openLibrary { border-radius: 999px; }
+        .gallery-banner {
+            display: flex; align-items: center; gap: 18px; margin-top: 22px; padding: 20px 24px;
+            border-radius: 26px; text-decoration: none; color: #fff;
+            background:
+                radial-gradient(420px 200px at 100% 0%, rgba(255, 196, 84, .38), transparent 66%),
+                linear-gradient(120deg, #3A1D15 0%, #7A2F1E 52%, #C8402A 100%);
+            border: 1.5px solid rgba(255, 255, 255, .12); box-shadow: var(--shadow-md);
+            transition: transform var(--fast) var(--ease), box-shadow var(--fast);
+        }
+        .gallery-banner:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
+        .gb-ic {
+            width: 58px; height: 58px; border-radius: 18px; flex: none; display: grid; place-items: center;
+            background: linear-gradient(150deg, #FFC44D, #FF8A2B); color: #3A1D05;
+            box-shadow: 0 4px 0 -1px rgba(120, 60, 8, .5), 0 14px 24px -12px rgba(255, 160, 50, .7);
+        }
+        .gb-ic .ic { width: 28px; height: 28px; vertical-align: 0; }
+        .gb-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+        .gb-copy b { font-family: var(--font-display); font-size: 23px; font-weight: 860; letter-spacing: -.025em; }
+        .gb-copy span { font-size: 15.5px; font-weight: 560; color: rgba(255, 255, 255, .82); line-height: 1.4; }
+        .gb-go {
+            display: inline-flex; align-items: center; gap: 4px; flex: none; height: 50px; padding: 0 20px;
+            border-radius: 16px; background: #fff; color: #2B1A13; font-size: 16.5px; font-weight: 820;
+            box-shadow: 0 3px 0 rgba(20, 8, 4, .25); white-space: nowrap;
+        }
+        .gb-go .ic { width: 19px; height: 19px; vertical-align: 0; }
+        @media (max-width: 760px) {
+            .gallery-banner { flex-wrap: wrap; padding: 20px; }
+            .gb-go { width: 100%; justify-content: center; }
+        }
+        @media (max-width: 760px) {
+            .hero-help { display: block; }
+            .app-foot .btn { height: 60px; }
+        }
+    </style>
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+
+<main class="page hub-page">
+    <section class="hero">
+        <div class="hero-copy">
+            <div class="eyebrow"><i data-ic="sparkles"></i> Movie night, sorted</div>
+            <h1 class="hero-title">Find a movie.<br><span class="grad">Press play.</span></h1>
+            <p class="hero-sub">We find the best copy, start it playing, and put big, clear subtitles on the screen for you.</p>
+            <div class="hero-cta">
+                <a class="btn btn-primary btn-lg" id="ctaCinema" href="/cinema/"><i data-ic="play"></i> Open Movies</a>
+                <a class="btn btn-soft btn-lg" id="ctaFinder" href="/finder/"><i data-ic="search"></i> Find a Movie</a>
+            </div>
+            <p class="hero-help"><b>New here?</b> Find a movie, pick a copy, then press <b>Watch in Cinema</b>.</p>
+            <div class="hero-trust">
+                <span><i data-ic="shield"></i> Local &amp; private</span>
+                <span><i data-ic="zap"></i> Streams while downloading</span>
+                <span><i data-ic="subtitle"></i> Subtitles always on</span>
+            </div>
+        </div>
+
+        <aside class="hero-panel" aria-label="Now in your cinema">
+            <div class="hero-feature" id="heroFeature">
+                <div class="feature-empty">
+                    <span class="feature-empty-ic"><i data-ic="film"></i></span>
+                    <b>Checking your movies…</b>
+                    <span>One moment.</span>
+                </div>
+            </div>
+            <div class="hero-stats">
+                <div class="hstat">
+                    <div class="hstat-label">Movies</div>
+                    <div class="hstat-value" id="statLib">—</div>
+                    <div class="hstat-sub" id="statLibSub">ready to watch</div>
+                </div>
+                <div class="hstat">
+                    <div class="hstat-label">Downloading</div>
+                    <div class="hstat-value" id="statDl">—</div>
+                    <div class="hstat-sub" id="statDlSub">right now</div>
+                </div>
+                <div class="hstat">
+                    <div class="hstat-label">Storage</div>
+                    <div class="hstat-value" id="statSize">—</div>
+                    <div class="hstat-sub" id="statSizeSub">in your library</div>
+                </div>
+            </div>
+        </aside>
+    </section>
+
+    <section id="recentSection" class="hidden" aria-label="Recently added">
+        <div class="section-head">
+            <h2 class="section-title">Recently added</h2>
+            <a class="btn btn-soft" id="openLibrary" href="/cinema/"><i data-ic="folder"></i> See all</a>
+        </div>
+        <div class="recent-grid" id="recentGrid"></div>
+    </section>
+
+    <section id="onboard" class="hidden" aria-label="Getting started">
+        <div class="card onboard">
+            <div class="onboard-copy">
+                <div class="eyebrow"><i data-ic="sparkles"></i> Start here</div>
+                <h2>Your first movie in 3 steps</h2>
+                <p>No accounts, no cloud — everything stays on your computer.</p>
+            </div>
+            <ol class="onboard-steps">
+                <li><span>1</span><div><b>Find it</b><p>Search any movie title.</p></div></li>
+                <li><span>2</span><div><b>Pick a copy</b><p>Press “Watch in Cinema”.</p></div></li>
+                <li><span>3</span><div><b>Press play</b><p>Subtitles are already on.</p></div></li>
+            </ol>
+        </div>
+    </section>
+
+    <section class="apps" aria-label="Apps">
+        <div class="section-head">
+            <h2 class="section-title">Everything you need</h2>
+        </div>
+        <div class="app-grid">
+            <article class="app-card cinema">
+                <div class="app-head">
+                    <span class="app-ic"><i data-ic="film"></i></span>
+                    <div class="grow">
+                        <div class="app-name">Movies</div>
+                        <div class="app-role">Your library &amp; player</div>
+                    </div>
+                    <span class="badge" id="cinemaStatus"><span class="status-dot"></span> Checking…</span>
+                </div>
+                <p class="app-desc">Everything you add lands here. Press Play and subtitles are already on.</p>
+                <div class="app-foot">
+                    <a class="btn btn-primary btn-lg" id="cardCinema" href="/cinema/"><i data-ic="play"></i> Open Movies</a>
+                </div>
+            </article>
+
+            <article class="app-card finder">
+                <div class="app-head">
+                    <span class="app-ic"><i data-ic="search"></i></span>
+                    <div class="grow">
+                        <div class="app-name">Find</div>
+                        <div class="app-role">Find a movie to watch</div>
+                    </div>
+                    <span class="badge" id="finderStatus"><span class="status-dot"></span> Checking…</span>
+                </div>
+                <p class="app-desc">Type a movie name and pick the healthiest copy. One tap sends it to Movies.</p>
+                <div class="app-foot">
+                    <a class="btn btn-soft btn-lg" id="cardFinder" href="/finder/"><i data-ic="search"></i> Find a Movie</a>
+                </div>
+            </article>
+        </div>
+
+        <a class="gallery-banner" href="/gallery/" aria-label="Open the Movie Gallery">
+            <span class="gb-ic"><i data-ic="sparkles"></i></span>
+            <span class="gb-copy">
+                <b>Movie Gallery</b>
+                <span>Browse what’s popular now. Tap a poster — the best copy starts playing.</span>
+            </span>
+            <span class="gb-go">Open Gallery <i data-ic="chevronRight"></i></span>
+        </a>
+    </section>
+
+    <section class="steps" aria-label="How it works">
+        <div class="step">
+            <span class="step-n">1</span>
+            <div><b>Find it</b><p>Search any movie title.</p></div>
+        </div>
+        <div class="step">
+            <span class="step-n">2</span>
+            <div><b>Pick a copy</b><p>Tap “Watch in Cinema”.</p></div>
+        </div>
+        <div class="step">
+            <span class="step-n">3</span>
+            <div><b>Press play</b><p>Subtitles are already on.</p></div>
+        </div>
+    </section>
+</main>
+
+<div id="footer"></div>
+
+<script src="/shared/suite.js"></script>
+<script>
+(function () {
+    'use strict';
+    const U = Suite.urls();
+    const esc = Suite.esc;
+    const $ = (id) => document.getElementById(id);
+
+    /* ── Top bar + footer ────────────────────────────────────────────────── */
+    $('topbar').innerHTML = Suite.topbar({
+        brand: 'Movie Night', mark: 'play', active: 'home',
+        center: `<form class="topbar-search" id="hubSearchForm" role="search">
+            ${Suite.icon('search')}
+            <input id="hubSearch" type="search" placeholder="Search a movie…" autocomplete="off" spellcheck="false" aria-label="Search torrents">
+            <kbd>/</kbd>
+            <button class="search-go" type="submit" aria-label="Search" title="Search torrents"><i data-ic="chevronRight"></i></button>
+        </form>`
+    });
+    $('footer').innerHTML = Suite.footer();
+    Suite.hydrateIcons(document);
+
+    // Point every cinema / finder link at the right base URL.
+    document.querySelectorAll('a[href="/cinema/"]').forEach(a => { a.href = U.cinema; });
+    document.querySelectorAll('a[href="/finder/"]').forEach(a => { a.href = U.finder; });
+
+    /* ── Search ──────────────────────────────────────────────────────────── */
+    $('hubSearchForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const q = $('hubSearch').value.trim();
+        if (!q) { $('hubSearch').focus(); return; }
+        location.href = U.finder + '?q=' + encodeURIComponent(q);
+    });
+    document.addEventListener('keydown', (e) => {
+        const t = e.target;
+        const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+        if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            e.preventDefault();
+            $('hubSearch').focus();
+        }
+    });
+
+    /* ── Live stats ──────────────────────────────────────────────────────── */
+    function setStatus(el, state, label) {
+        el.className = 'badge ' + (state === 'ok' ? 'badge-good' : state === 'down' ? 'badge-bad' : '');
+        el.innerHTML = '<span class="status-dot"></span> ' + esc(label);
+    }
+    function metaBits(info, size) {
+        return [info.year, info.quality, info.source, size ? Suite.fmtBytes(size) : ''].filter(Boolean).map(esc).join('<span class="dot"></span>');
+    }
+
+    function renderHeroFeature(stats) {
+        const host = $('heroFeature');
+        const recent = stats.recent || [];
+        if (!stats.cinema.ok) {
+            host.innerHTML = `<div class="feature-empty">
+                <span class="feature-empty-ic"><i data-ic="alert"></i></span>
+                <b>Movies isn’t responding</b>
+                <span>Start it with <code>node grand-cinema/server.js</code>, then refresh.</span>
+            </div>`;
+            Suite.hydrateIcons(host);
+            return;
+        }
+        if (!recent.length) {
+            host.innerHTML = `<div class="feature-empty">
+                <span class="feature-empty-ic"><i data-ic="film"></i></span>
+                <b>Nothing here yet</b>
+                <span>Add a movie in Movies and it will show up here.</span>
+                <a class="btn btn-primary btn-sm" href="${U.cinema}"><i data-ic="plus"></i> Add a Movie</a>
+            </div>`;
+            Suite.hydrateIcons(host);
+            return;
+        }
+        const e = recent[0];
+        const info = Suite.parseMediaName(e.name);
+        const title = info.title || e.name;
+        const initial = (title.match(/[a-z0-9]/i) || [' '])[0].toUpperCase();
+        const art = Suite.posterArt(title + '|' + (info.year || ''));
+        host.innerHTML = `<a class="feature-art" href="${U.cinema}?play=${encodeURIComponent(e.id)}" style="${art.style}" aria-label="Play ${esc(title)}">
+            <div class="feature-mono" aria-hidden="true">${esc(initial)}</div>
+            <div class="feature-shade"></div>
+            <div class="feature-top">
+                <span class="badge badge-accent">Latest</span>
+                ${info.quality ? `<span class="badge">${esc(info.quality)}</span>` : ''}
+                ${info.codec ? `<span class="badge">${esc(info.codec)}</span>` : ''}
+            </div>
+            <div class="feature-body">
+                <div class="feature-title">${esc(title)}</div>
+                <div class="feature-meta">${metaBits(info, e.size)}</div>
+            </div>
+            <span class="feature-play"><i data-ic="play"></i></span>
+        </a>`;
+        Suite.hydrateIcons(host);
+    }
+
+    function renderRecent(stats) {
+        const recent = stats.recent || [];
+        const grid = $('recentGrid');
+        const section = $('recentSection');
+        const onboard = $('onboard');
+        if (!stats.cinema.ok || !recent.length) {
+            section.classList.add('hidden');
+            grid.innerHTML = '';
+            onboard.classList.toggle('hidden', !(stats.cinema.ok && stats.cinema.libraryCount === 0));
+            return;
+        }
+        onboard.classList.add('hidden');
+        section.classList.remove('hidden');
+        grid.innerHTML = recent.slice(0, 8).map((e, i) => {
+            const info = Suite.parseMediaName(e.name);
+            const title = info.title || e.name;
+            const initial = (title.match(/[a-z0-9]/i) || [' '])[0].toUpperCase();
+            const art = Suite.posterArt(title + '|' + (info.year || ''));
+            return `<a class="recent-card" href="${U.cinema}?play=${encodeURIComponent(e.id)}" style="animation-delay:${Math.min(i * 55, 220)}ms" aria-label="Play ${esc(title)}">
+                <span class="recent-art" style="${art.style}">
+                    <span class="poster-mono" aria-hidden="true">${esc(initial)}</span>
+                    ${info.quality ? `<span class="badge badge-accent recent-badge">${esc(info.quality)}</span>` : ''}
+                    <span class="play-orb"><i data-ic="play"></i></span>
+                    <span class="recent-info">
+                        <span class="recent-title">${esc(title)}</span>
+                        <span class="recent-meta">${metaBits(info, e.size)}</span>
+                    </span>
+                </span>
+            </a>`;
+        }).join('');
+        Suite.hydrateIcons(grid);
+    }
+
+    function renderStats(stats) {
+        const c = stats.cinema;
+        const libCount = $('statLib'), libSub = $('statLibSub');
+        const dlCount = $('statDl'), dlSub = $('statDlSub');
+        const sizeEl = $('statSize'), sizeSub = $('statSizeSub');
+        if (c.ok) {
+            libCount.textContent = String(c.libraryCount);
+            libSub.textContent = c.libraryCount === 1 ? 'ready to watch' : 'ready to watch';
+            dlCount.textContent = String(c.activeDownloads);
+            dlSub.textContent = c.activeDownloads ? 'in progress' : 'all done';
+            sizeEl.textContent = Suite.fmtBytes(c.librarySize);
+            sizeEl.title = c.librarySize + ' bytes';
+            sizeSub.textContent = 'in your library';
+        } else {
+            libCount.textContent = '—'; libSub.textContent = 'offline';
+            dlCount.textContent = '—'; dlSub.textContent = 'offline';
+            sizeEl.textContent = '—'; sizeSub.textContent = 'offline';
+            sizeEl.removeAttribute('title');
+        }
+        setStatus($('cinemaStatus'), c.ok ? 'ok' : 'down', c.ok ? 'Online' : 'Offline');
+        setStatus($('finderStatus'), stats.finder.ok ? 'ok' : 'down', stats.finder.ok ? 'Online' : 'Offline');
+        renderHeroFeature(stats);
+        renderRecent(stats);
+    }
+
+    let loading = false;
+    async function loadStats() {
+        if (loading || document.hidden) return;
+        loading = true;
+        try {
+            const stats = await Suite.api('/api/hub/stats');
+            window.__hubStats = stats;
+            renderStats(stats);
+        } catch (e) {
+            const offline = { cinema: { ok: false }, finder: { ok: false }, recent: [] };
+            renderStats(offline);
+        } finally { loading = false; }
+    }
+
+    Suite.onReady(() => {
+        loadStats();
+        setInterval(loadStats, 8000);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) loadStats(); });
+    });
+})();
+</script>
+</body>
+</html>

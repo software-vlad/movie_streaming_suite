@@ -4,7 +4,7 @@
 ⚡ TorrentFinder v4.0 - Universal Swarm Intelligence
 ==============================================================================
 - Backend: FastAPI + Uvicorn High-Speed Async Engine
-- Multi-Node Parallel Aggregator: PirateBay, YTS, SolidTorrents
+- Multi-Node Parallel Aggregator: PirateBay, Bitsearch, Torrentio (IMDB-aware, dozens of sources)
 - Intelligent Swarm Health Scoring Algorithm
 - Premium landing page & Web UI — shared theme system with hub & cinema
 - Automatic macOS Port Conflict Resolver (Default: 8765)
@@ -24,7 +24,9 @@ import webbrowser
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from fastapi import FastAPI, Query
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+import time
 import uvicorn
 
 # ==============================================================================
@@ -169,6 +171,146 @@ def query_solidtorrents(query):
     return results
 
 
+# ── Torrentio (IMDB-addressed, aggregates dozens of public trackers) ──────────
+
+CINEMETA_BASE = "https://v3-cinemeta.strem.io"
+TORRENTIO_BASE = "https://torrentio.strem.fun"
+BITSEARCH_URL = "https://bitsearch.eu/api/v1/search"
+DEFAULT_TRACKERS = [
+    "udp://tracker.opentrackr.org:1337/announce",
+    "udp://tracker.openbittorrent.com:80/announce",
+    "udp://tracker.coppersurfer.tk:6969/announce",
+    "udp://open.demonii.com:1337/announce",
+]
+
+
+def _http_json(url, timeout=10, attempts=2):
+    last_error = None
+    for attempt in range(attempts):
+        try:
+            req = urllib.request.Request(url, headers=HEADERS)
+            with urllib.request.urlopen(req, timeout=timeout, context=SSL_CTX) as response:
+                return json.loads(response.read().decode("utf-8", "replace"))
+        except Exception as err:  # transient DNS/socket hiccups happen with public trackers
+            last_error = err
+            if attempt + 1 < attempts:
+                time.sleep(0.3)
+    raise last_error
+
+
+def _size_to_bytes(text):
+    m = re.search(r'([\d.]+)\s*(TB|GB|MB|KB|B)\b', text or '', re.I)
+    if not m:
+        return 0
+    mult = {'B': 1, 'KB': 1024, 'MB': 1024 ** 2, 'GB': 1024 ** 3, 'TB': 1024 ** 4}[m.group(2).upper()]
+    try:
+        return int(float(m.group(1)) * mult)
+    except ValueError:
+        return 0
+
+
+def _url_quote(text):
+    return urllib.parse.quote(str(text or ''), safe='')
+
+
+def _magnet(h, title, trackers=None):
+    trs = [_url_quote(t) for t in (trackers or DEFAULT_TRACKERS)[:8]]
+    return f"magnet:?xt=urn:btih:{h}&dn={_url_quote(title)}&tr=" + "&tr=".join(trs)
+
+
+_imdb_cache = {}
+
+
+def resolve_imdb(query):
+    """Ask Cinemeta (the same movie database the Gallery uses) for the best IMDB match."""
+    key = (query or '').strip().lower()
+    if not key:
+        return None
+    if key in _imdb_cache:
+        return _imdb_cache[key]
+    imdb = None
+    try:
+        data = _http_json(f"{CINEMETA_BASE}/catalog/movie/top/search={_url_quote(query)}.json", timeout=8)
+        for meta in data.get('metas', []):
+            candidate = meta.get('imdb_id') or ''
+            if re.match(r'^tt\d{6,10}$', candidate):
+                imdb = candidate
+                break
+    except Exception:
+        pass
+    if imdb:
+        _imdb_cache[key] = imdb
+    return imdb
+
+
+def query_torrentio(imdb_id):
+    """Torrentio returns ready-ranked torrents for an IMDB id from many public sources."""
+    results = []
+    if not imdb_id or not re.match(r'^tt\d{6,10}$', str(imdb_id)):
+        return results
+    try:
+        data = _http_json(f"{TORRENTIO_BASE}/stream/movie/{imdb_id}.json", timeout=12)
+        for stream in data.get('streams', []):
+            h = str(stream.get('infoHash') or '').lower()
+            if not re.match(r'^[a-f0-9]{40}$', h):
+                continue
+            raw_title = stream.get('title') or ''
+            fname = (stream.get('behaviorHints') or {}).get('filename') or ''
+            first_line = raw_title.split('\n', 1)[0].strip()
+            title = fname or first_line or 'Unknown'
+            m_seed = re.search(r'👤\s*([\d,]+)', raw_title)
+            seeds = int(m_seed.group(1).replace(',', '')) if m_seed else 0
+            m_size = re.search(r'💾\s*([^⚙\n]+)', raw_title)
+            size_txt = m_size.group(1).strip() if m_size else ''
+            raw_bytes = _size_to_bytes(size_txt) if size_txt else 0
+            m_src = re.search(r'⚙️\s*([^\n|]+)', raw_title)
+            source = m_src.group(1).strip() if m_src else 'Torrentio'
+            trackers = [src[len('tracker:'):] for src in (stream.get('sources') or []) if str(src).startswith('tracker:')]
+            results.append({
+                "hash": h,
+                "title": title,
+                "seeders": seeds,
+                "leechers": 0,
+                "size": size_txt or format_bytes(raw_bytes),
+                "raw_bytes": raw_bytes,
+                "provider": source or 'Torrentio',
+                "magnet": _magnet(h, title, trackers or DEFAULT_TRACKERS),
+            })
+    except Exception:
+        pass
+    return results
+
+
+def query_torrentio_by_name(query):
+    return query_torrentio(resolve_imdb(query))
+
+
+def query_bitsearch(query):
+    """Bitsearch (the engine SolidTorrents now redirects to) as a plain-text fallback."""
+    results = []
+    try:
+        data = _http_json(f"{BITSEARCH_URL}?q={_url_quote(query)}", timeout=8)
+        for item in data.get('results', []):
+            h = str(item.get('infohash') or '').lower()
+            if not re.match(r'^[a-f0-9]{40}$', h):
+                continue
+            title = item.get('title') or 'Unknown'
+            raw_sz = int(item.get('size') or 0)
+            results.append({
+                "hash": h,
+                "title": title,
+                "seeders": int(item.get('seeders') or 0),
+                "leechers": int(item.get('leechers') or 0),
+                "size": format_bytes(raw_sz),
+                "raw_bytes": raw_sz,
+                "provider": "Bitsearch",
+                "magnet": _magnet(h, title),
+            })
+    except Exception:
+        pass
+    return results
+
+
 # ==============================================================================
 # AGGREGATOR & SWARM SCORING
 # ==============================================================================
@@ -186,949 +328,180 @@ def compute_score(item):
     return max(0, round(score, 1))
 
 
-def aggregate_search(query):
-    providers = [query_piratebay, query_yts, query_solidtorrents]
+_search_cache = {}
+_search_lock = __import__("threading").Lock()
+SEARCH_CACHE_TTL = 300
+SEARCH_RESULT_LIMIT = 150
+
+
+def aggregate_search(query, imdb=None):
+    query = (query or '').strip()
+    imdb = (imdb or '').strip().lower()
+    if not imdb or not re.match(r'^tt\d{6,10}$', imdb):
+        imdb = None
+    if not query and not imdb:
+        return []
+
+    cache_key = (query.lower(), imdb or '')
+    now = time.time()
+    with _search_lock:
+        hit = _search_cache.get(cache_key)
+        if hit and now - hit[0] < SEARCH_CACHE_TTL:
+            return hit[1]
+
+    providers = [
+        lambda: query_piratebay(query),
+        lambda: query_bitsearch(query),
+        lambda: query_torrentio(imdb) if imdb else query_torrentio_by_name(query),
+    ]
     raw_results = []
     with ThreadPoolExecutor(max_workers=5) as executor:
-        futures = [executor.submit(p, query) for p in providers]
+        futures = [executor.submit(p) for p in providers]
         for future in as_completed(futures):
-            raw_results.extend(future.result())
+            try:
+                raw_results.extend(future.result() or [])
+            except Exception:
+                pass
 
-    seen_hashes = set()
-    deduped = []
+    # De-duplicate by info hash, keeping the healthiest copy of each release.
+    by_key = {}
     for item in raw_results:
-        key = item['hash'] if item['hash'] else item['title'].lower()
-        if key not in seen_hashes:
-            seen_hashes.add(key)
-            item['score'] = compute_score(item)
-            deduped.append(item)
+        key = item['hash'] if item.get('hash') else (item.get('title') or '').lower()
+        if not key:
+            continue
+        item['score'] = compute_score(item)
+        prev = by_key.get(key)
+        if prev is None or item['score'] > prev['score']:
+            by_key[key] = item
 
-    deduped.sort(key=lambda x: x['score'], reverse=True)
+    deduped = sorted(by_key.values(), key=lambda x: x['score'], reverse=True)[:SEARCH_RESULT_LIMIT]
+    if deduped:
+        with _search_lock:
+            _search_cache[cache_key] = (now, deduped)
+            if len(_search_cache) > 120:
+                cutoff = now - SEARCH_CACHE_TTL
+                for k in [k for k, v in _search_cache.items() if v[0] < cutoff]:
+                    _search_cache.pop(k, None)
     return deduped
 
-
-# ==============================================================================
-# SHARED THEME CSS (identical variables to hub + cinema)
-# ==============================================================================
-
-THEME_CSS = """
-:root {
-    /* Theme selector — controlled by JS via data-theme attribute */
-    --theme: light-red;
-
-    /* ── Shared base ── */
-    --FONT-BODY: 'YouTube Sans', 'Roboto', sans-serif;
-    --FONT-MONO: 'JetBrains Mono', monospace;
-    --FONT-SIZE-BASE: 13px;
-    --FONT-SIZE-SM: 11px;
-    --FONT-SIZE-LG: 15px;
-    --RADIUS: 8px;
-    --RADIUS-SM: 4px;
-    --SHADOW: 0 1px 2px rgba(0,0,0,0.08);
-    --SHADOW-LG: 0 24px 64px rgba(0,0,0,0.12);
-    --TRANSITION: all 0.15s ease;
-
-    /* ── light-red (default YouTube OG) ── */
-    --C-BG: #ffffff;
-    --C-SURFACE: #f9f9f9;
-    --C-SURFACE-2: #f1f1f1;
-    --C-BORDER: #e0e0e0;
-    --C-TEXT: #0f0f0f;
-    --C-TEXT-2: #5f6368;
-    --C-MUTED: #9aa0a6;
-    --C-ACCENT: #ff0000;
-    --C-ACCENT-HOVER: #cc0000;
-    --C-ACCENT-FAINT: rgba(255,0,0,0.08);
-    --C-ACCENT-BORDER: rgba(255,0,0,0.14);
-
-    /* ── dark ── */
-    --theme-dark-C-BG: #0f0f0f;
-    --theme-dark-C-SURFACE: #1a1a1a;
-    --theme-dark-C-SURFACE-2: #242424;
-    --theme-dark-C-BORDER: #333333;
-    --theme-dark-C-TEXT: #ffffff;
-    --theme-dark-C-TEXT-2: #a0a0a0;
-    --theme-dark-C-MUTED: #666666;
-    --theme-dark-C-ACCENT: #ff0000;
-    --theme-dark-C-ACCENT-HOVER: #cc0000;
-    --theme-dark-C-ACCENT-FAINT: rgba(255,0,0,0.15);
-    --theme-dark-C-ACCENT-BORDER: rgba(255,0,0,0.25);
-
-    /* ── red-black ── */
-    --theme-redblack-C-BG: #110000;
-    --theme-redblack-C-SURFACE: #1a0000;
-    --theme-redblack-C-SURFACE-2: #2a0000;
-    --theme-redblack-C-BORDER: #3a0000;
-    --theme-redblack-C-TEXT: #ffffff;
-    --theme-redblack-C-TEXT-2: #e0e0e0;
-    --theme-redblack-C-MUTED: #888888;
-    --theme-redblack-C-ACCENT: #ff3333;
-    --theme-redblack-C-ACCENT-HOVER: #ff0000;
-    --theme-redblack-C-ACCENT-FAINT: rgba(255,0,0,0.2);
-    --theme-redblack-C-ACCENT-BORDER: rgba(255,0,0,0.3);
-
-    /* ── cream ── */
-    --theme-cream-C-BG: #fffbf0;
-    --theme-cream-C-SURFACE: #fff3dd;
-    --theme-cream-C-SURFACE-2: #ffe8b3;
-    --theme-cream-C-BORDER: #e8d0a0;
-    --theme-cream-C-TEXT: #3a2e1e;
-    --theme-cream-C-TEXT-2: #6b5b4b;
-    --theme-cream-C-MUTED: #9b8b7b;
-    --theme-cream-C-ACCENT: #c41e1e;
-    --theme-cream-C-ACCENT-HOVER: #a51515;
-    --theme-cream-C-ACCENT-FAINT: rgba(196,30,30,0.1);
-    --theme-cream-C-ACCENT-BORDER: rgba(196,30,30,0.2);
-
-    /* ── Resolved colors ── */
-    --bg: var(--C-BG);
-    --surface: var(--C-SURFACE);
-    --surface2: var(--C-SURFACE-2);
-    --border: var(--C-BORDER);
-    --text: var(--C-TEXT);
-    --text2: var(--C-TEXT-2);
-    --muted: var(--C-MUTED);
-    --accent: var(--C-ACCENT);
-    --accent-hover: var(--C-ACCENT-HOVER);
-    --accent-faint: var(--C-ACCENT-FAINT);
-
-    /* ════════════════════════════════════════════════════════════════════════════════════════════════
-       SENIOR MODE — large fonts, big buttons, high contrast
-       ═══════════════════════════════════════════════════════════════════════════════════════════════ */
-    html { font-size: 17px; }
-    body { font-size: 1.1rem; line-height: 1.5; }
-    .card { padding: 22px !important; }
-    .panel-title { font-size: 1.05rem; margin-bottom: 12px; }
-    input, select, button { font-size: 1.1rem !important; padding: 14px 20px !important; border-radius: 8px !important; }
-    .btn { font-size: 1.15rem !important; padding: 14px 28px !important; }
-    .btn-sm { font-size: 1rem !important; padding: 10px 20px !important; }
-    .nav-btn { padding: 12px 22px; font-size: 1.1rem; font-weight: 600; border-radius: 8px; }
-    .speed-row { padding: 14px 18px; font-size: 1.1rem; }
-    .scroll-list { max-height: 420px !important; font-size: 1.05rem !important; }
-    .theme-chip { width: 30px; height: 30px; }
-    --accent-border: var(--C-ACCENT-BORDER);
-}
-
-[data-theme="dark"] {
-    --bg: var(--theme-dark-C-BG);
-    --surface: var(--theme-dark-C-SURFACE);
-    --surface2: var(--theme-dark-C-SURFACE-2);
-    --border: var(--theme-dark-C-BORDER);
-    --text: var(--theme-dark-C-TEXT);
-    --text2: var(--theme-dark-C-TEXT-2);
-    --muted: var(--theme-dark-C-MUTED);
-    --accent: var(--theme-dark-C-ACCENT);
-    --accent-hover: var(--theme-dark-C-ACCENT-HOVER);
-    --accent-faint: var(--theme-dark-C-ACCENT-FAINT);
-    --accent-border: var(--theme-dark-C-ACCENT-BORDER);
-}
-[data-theme="redblack"] {
-    --bg: var(--theme-redblack-C-BG);
-    --surface: var(--theme-redblack-C-SURFACE);
-    --surface2: var(--theme-redblack-C-SURFACE-2);
-    --border: var(--theme-redblack-C-BORDER);
-    --text: var(--theme-redblack-C-TEXT);
-    --text2: var(--theme-redblack-C-TEXT-2);
-    --muted: var(--theme-redblack-C-MUTED);
-    --accent: var(--theme-redblack-C-ACCENT);
-    --accent-hover: var(--theme-redblack-C-ACCENT-HOVER);
-    --accent-faint: var(--theme-redblack-C-ACCENT-FAINT);
-    --accent-border: var(--theme-redblack-C-ACCENT-BORDER);
-}
-[data-theme="cream"] {
-    --bg: var(--theme-cream-C-BG);
-    --surface: var(--theme-cream-C-SURFACE);
-    --surface2: var(--theme-cream-C-SURFACE-2);
-    --border: var(--theme-cream-C-BORDER);
-    --text: var(--theme-cream-C-TEXT);
-    --text2: var(--theme-cream-C-TEXT-2);
-    --muted: var(--theme-cream-C-MUTED);
-    --accent: var(--theme-cream-C-ACCENT);
-    --accent-hover: var(--theme-cream-C-ACCENT-HOVER);
-    --accent-faint: var(--theme-cream-C-ACCENT-FAINT);
-    --accent-border: var(--theme-cream-C-ACCENT-BORDER);
-}
-
-*,
-*::before,
-*::after { margin: 0; padding: 0; box-sizing: border-box; }
-
-html { scroll-behavior: smooth; }
-
-body {
-    font-family: var(--FONT-BODY);
-    background: var(--bg);
-    color: var(--text);
-    min-height: 100vh;
-    line-height: 1.4;
-    font-size: var(--FONT-SIZE-BASE);
-}
-
-/* ═════════════════════════════════════════════════════════════════════════════
-   HEADER
-   ════════════════════════════════════════════════════════════════════════════ */
-header {
-    position: sticky;
-    top: 0;
-    z-index: 100;
-    background: var(--bg);
-    border-bottom: 1px solid var(--border);
-    height: 56px;
-}
-
-.header-inner {
-    max-width: 1536px;
-    margin: 0 auto;
-    padding: 0 24px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 100%;
-}
-
-.logo {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    cursor: pointer;
-    font-family: var(--FONT-BODY);
-    font-weight: 700;
-    font-size: 1.5rem;
-    color: var(--accent);
-    text-decoration: none;
-    letter-spacing: -0.5px;
-}
-
-.logo-img {
-    width: 32px;
-    height: 32px;
-    border-radius: var(--RADIUS-SM);
-    object-fit: contain;
-    background: var(--accent);
-    display: inline-block;
-}
-
-.search-wrap {
-    flex: 1;
-    max-width: 720px;
-    margin: 0 32px;
-    display: flex;
-    border: 1px solid var(--border);
-    border-radius: var(--RADIUS-SM);
-    overflow: hidden;
-    background: var(--surface);
-}
-
-.search-wrap input {
-    flex: 1;
-    border: none;
-    background: transparent;
-    padding: 10px 16px;
-    font-family: inherit;
-    font-size: 1rem;
-    color: var(--text);
-    outline: none;
-}
-
-.search-wrap button {
-    background: var(--surface2);
-    border: none;
-    border-left: 1px solid var(--border);
-    padding: 0 16px;
-    cursor: pointer;
-    color: var(--text);
-    font-family: inherit;
-    font-weight: 500;
-    font-size: var(--FONT-SIZE-BASE);
-}
-
-.search-wrap button:hover { background: var(--border); }
-
-.nav-actions { display: flex; align-items: center; gap: 14px; }
-
-.nav-btn {
-    background: none;
-    border: none;
-    cursor: pointer;
-    padding: 8px;
-    color: var(--text);
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.1rem;
-}
-
-.nav-btn:hover { background: rgba(0,0,0,0.05); }
-.nav-btn.red { color: var(--accent); background: var(--accent-faint); border: 1px solid var(--accent-border); border-radius: 50%; padding: 6px; }
-.nav-btn.red:hover { background: rgba(255,0,0,0.14); }
-
-.user-avatar {
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    background: var(--accent);
-    color: #fff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 700;
-    font-size: 0.85rem;
-    border: 1px solid var(--accent-border);
-}
-
-.theme-switcher {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-    border: 1px solid var(--border);
-    background: var(--surface2);
-    border-radius: var(--RADIUS-SM);
-    padding: 2px;
-}
-
-.theme-chip {
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    border: 2px solid var(--border);
-    cursor: pointer;
-    transition: var(--TRANSITION);
-}
-
-.theme-chip.active { border-color: var(--accent); transform: scale(1.15); }
-.theme-chip.light-red { background: #ffffff; }
-.theme-chip.dark { background: #0f0f0f; }
-.theme-chip.redblack { background: #110000; }
-.theme-chip.cream { background: #fffbf0; }
-
-/* ═════════════════════════════════════════════════════════════════════════════
-   MAIN / HERO
-   ════════════════════════════════════════════════════════════════════════════ */
-main {
-    max-width: 1536px;
-    margin: 0 auto;
-    padding: 32px 24px;
-}
-
-.hero {
-    text-align: center;
-    margin: 2rem 0 3rem;
-}
-
-.hero-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 16px;
-    border-radius: 20px;
-    background: var(--accent-faint);
-    border: 1px solid var(--accent-border);
-    color: var(--accent-hover);
-    font-size: 0.85rem;
-    font-weight: 600;
-    font-family: var(--FONT-MONO);
-    margin-bottom: 1rem;
-}
-
-.hero h1 {
-    font-size: 3rem;
-    font-weight: 800;
-    letter-spacing: -1px;
-    line-height: 1.1;
-    margin-bottom: 1rem;
-    color: var(--text);
-}
-
-.hero h1 span { color: var(--accent); }
-
-.hero p {
-    color: var(--text2);
-    font-size: 1.1rem;
-    max-width: 620px;
-    margin: 0 auto;
-    line-height: 1.6;
-}
-
-.quick-tags {
-    display: flex;
-    justify-content: center;
-    gap: 8px;
-    margin-top: 1.5rem;
-    flex-wrap: wrap;
-}
-
-.tag-pill {
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    padding: 6px 14px;
-    border-radius: 20px;
-    font-size: 0.85rem;
-    color: var(--text2);
-    cursor: pointer;
-    transition: all 0.2s;
-    font-family: inherit;
-}
-
-.tag-pill:hover { border-color: var(--accent); color: var(--accent-hover); background: var(--surface); }
-
-/* Search Console */
-.search-box {
-    display: flex;
-    gap: 8px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    padding: 6px;
-    border-radius: var(--RADIUS-SM);
-    max-width: 820px;
-    margin: 2rem auto;
-}
-
-.search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255,0,0,0.12); }
-
-.search-box input {
-    flex: 1;
-    background: transparent;
-    border: none;
-    outline: none;
-    padding: 12px 20px;
-    color: var(--text);
-    font-size: 1rem;
-    font-weight: 500;
-}
-
-.search-box input::placeholder { color: var(--text2); }
-
-.btn {
-    border: none;
-    outline: none;
-    padding: 10px 22px;
-    border-radius: var(--RADIUS-SM);
-    font-weight: 600;
-    font-size: 0.9rem;
-    cursor: pointer;
-    transition: all 0.15s;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-family: inherit;
-}
-
-.btn-primary { background: var(--accent); color: #fff; box-shadow: 0 0 14px rgba(255,0,0,0.25); }
-.btn-primary:hover { background: var(--accent-hover); }
-.btn-instant { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
-.btn-instant:hover { background: var(--border); }
-
-/* Filter Controls */
-.controls-bar {
-    display: none;
-    justify-content: space-between;
-    align-items: center;
-    margin: 2rem 0 1rem;
-    padding: 0 4px;
-}
-
-.results-count {
-    font-family: var(--FONT-MONO);
-    color: var(--text2);
-    font-size: 0.85rem;
-}
-
-.filter-tabs {
-    display: flex;
-    gap: 6px;
-    background: var(--surface2);
-    padding: 4px;
-    border-radius: var(--RADIUS-SM);
-    border: 1px solid var(--border);
-}
-
-.filter-tab {
-    padding: 6px 14px;
-    border-radius: var(--RADIUS-SM);
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--text2);
-    cursor: pointer;
-    transition: all 0.2s;
-    border: none;
-    background: transparent;
-    font-family: inherit;
-}
-
-.filter-tab.active { background: var(--accent); color: #fff; }
-
-/* Browse Grid */
-.browse-grid { display: none; }
-
-.browse-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--RADIUS);
-    overflow: hidden;
-    transition: all 0.2s ease;
-}
-.browse-card:hover { border-color: var(--accent); transform: translateY(-2px); }
-
-.browse-poster { width: 100%; height: 300px; background: var(--surface2); overflow: hidden; }
-.browse-poster img { width: 100%; height: 100%; object-fit: cover; }
-
-.browse-title { font-size: 1.2rem; font-weight: 700; padding: 14px 18px 4px; }
-.browse-meta { font-size: 1rem; color: var(--text2); padding: 0 18px 14px; }
-.browse-card .btn { margin: 0 18px 18px; width: calc(100% - 36px); }
-
-/* Result Cards */
-.results-list { display: flex; flex-direction: column; gap: 12px; }
-
-.card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--RADIUS);
-    padding: 18px 22px;
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 20px;
-    align-items: center;
-    transition: all 0.2s ease;
-    position: relative;
-    overflow: hidden;
-}
-
-.card::before {
-    content: '';
-    position: absolute;
-    top: 0; left: 0;
-    width: 4px; height: 100%;
-    background: var(--accent);
-    opacity: 0;
-    transition: opacity 0.2s;
-}
-
-.card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
-.card:hover::before { opacity: 1; }
-
-.card-info { display: flex; flex-direction: column; gap: 8px; }
-
-.card-title {
-    font-size: 1.05rem;
-    font-weight: 700;
-    color: var(--text);
-    line-height: 1.4;
-    word-break: break-word;
-}
-
-.card-meta {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 0.82rem;
-    color: var(--text2);
-    font-family: var(--FONT-MONO);
-    flex-wrap: wrap;
-}
-
-.badge {
-    padding: 3px 10px;
-    border-radius: 20px;
-    font-weight: 600;
-    font-size: 0.75rem;
-    background: var(--surface2);
-    border: 1px solid var(--border);
-}
-
-.seeds { color: var(--accent-hover); font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
-.leechs { color: #cc0000; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
-.score-pill { color: var(--accent-hover); font-weight: 700; background: var(--accent-faint); border-color: var(--accent-border); }
-
-.card-actions { display: flex; gap: 8px; }
-
-.btn-copy {
-    background: var(--surface2);
-    color: var(--text);
-    border: 1px solid var(--border);
-    font-family: var(--FONT-MONO);
-    font-size: 0.85rem;
-    padding: 8px 16px;
-    border-radius: var(--RADIUS-SM);
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.btn-copy:hover { background: var(--border); border-color: var(--accent); color: var(--accent-hover); }
-
-.btn-launch {
-    background: var(--accent);
-    color: #fff;
-    text-decoration: none;
-    padding: 8px 18px;
-    border-radius: var(--RADIUS-SM);
-    font-weight: 700;
-    font-size: 0.85rem;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.btn-launch:hover { background: var(--accent-hover); }
-
-/* Loader */
-.loader {
-    display: none;
-    margin: 4rem auto;
-    text-align: center;
-}
-
-.spinner {
-    width: 44px;
-    height: 44px;
-    border: 4px solid var(--border);
-    border-top-color: var(--accent);
-    border-radius: 50%;
-    animation: spin 0.8s infinite linear;
-    margin: 0 auto 1rem;
-}
-
-@keyframes spin { to { transform: rotate(360deg); } }
-
-/* Toast */
-.toast {
-    position: fixed;
-    bottom: 30px;
-    right: 30px;
-    background: var(--text);
-    color: #fff;
-    font-weight: 800;
-    padding: 14px 28px;
-    border-radius: var(--RADIUS-SM);
-    font-family: var(--FONT-MONO);
-    display: none;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.12);
-    z-index: 100;
-}
-
-@media (max-width: 768px) {
-    main { padding: 1rem; }
-    .search-box { flex-direction: column; gap: 8px; }
-    .card { grid-template-columns: 1fr; }
-    .card-actions { width: 100%; justify-content: space-between; }
-}
-"""
 
 # ==============================================================================
 # FASTAPI ENGINE & WEB UI
 # ==============================================================================
 
-app = FastAPI(title="TorrentFinder Engine", version="4.0")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+SHARED_DIR = os.path.normpath(os.path.join(BASE_DIR, "..", "shared"))
+FINDER_HTML = os.path.join(BASE_DIR, "finder.html")
 
-HTML_FRONTEND = f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TorrentFinder // Universal Swarm Intelligence</title>
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=YouTube+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
-    <style>{THEME_CSS}</style>
-</head>
-<body>
+app = FastAPI(title="TorrentFinder Engine", version="4.2")
 
-<header>
-    <div class="header-inner">
-        <a href="/" class="logo">
-            <div class="logo-img">⚡</div>
-            <div class="logo-text">TorrentFinder v4.0</div>
-        </a>
-        <div class="search-wrap">
-            <input type="text" placeholder="Search movies & torrents…">
-            <button>Search</button>
-        </div>
-        <div class="nav-actions">
-            <a href="http://localhost:9532/" class="nav-btn" title="Home">🏠</a>
-            <a href="http://localhost:5555/" class="nav-btn" title="Grand Cinema">🎬</a>
-            <a href="/" class="nav-btn red" title="Finder">🔍</a>
-            <div class="user-avatar">KS</div>
-        </div>
-    </div>
-
-    <div class="theme-switcher" title="Theme">
-        <div class="theme-chip light-red active" data-theme="light-red" onclick="setTheme(this, 'light-red')"></div>
-        <div class="theme-chip dark" data-theme="dark" onclick="setTheme(this, 'dark')"></div>
-        <div class="theme-chip redblack" data-theme="redblack" onclick="setTheme(this, 'redblack')"></div>
-        <div class="theme-chip cream" data-theme="cream" onclick="setTheme(this, 'cream')"></div>
-    </div>
-</header>
-
-<main>
-    <section class="hero">
-        <div class="hero-pill">✨ MULTI-NODE SWARM AGGREGATOR</div>
-        <h1>Universal <span>Torrent Intelligence</span></h1>
-        <p>Real-time decentralized indexing across piratebay, yts, and solidtorrents. Instant magnet extraction powered by FastAPI.</p>
-
-        <div class="quick-tags">
-            <span class="tag-pill" onclick="setQuery('beverly hills ninja')">🎬 Beverly Hills Ninja</span>
-            <span class="tag-pill" onclick="setQuery('ubuntu 24.04 desktop iso')">🐧 Ubuntu 24.04 ISO</span>
-            <span class="tag-pill" onclick="setQuery('arch linux iso')">⚡ Arch Linux</span>
-            <span class="tag-pill" onclick="setQuery('blender 4.0')">🎨 Blender 4.0</span>
-        </div>
-    </section>
-
-    <div class="search-box">
-        <input type="text" id="query" placeholder="Search movies, games, software, ISOs… (Press '/' to focus)" autofocus onkeydown="if(event.key==='Enter') doSearch()">
-        <button class="btn btn-instant" onclick="doBestMagnet()" title="Extract highest-seeded magnet instantly">⚡ Best Magnet</button>
-        <button class="btn btn-primary" onclick="doSearch()">Deep Search</button>
-        <button class="btn btn-ghost" onclick="doBrowse()">🎬 Browse Movies</button>
-    </div>
-
-    <div class="browse-grid" id="browse-grid"></div>
-
-    <div class="loader" id="loader">
-        <div class="spinner"></div>
-        <p style="color: var(--text2); font-family: var(--FONT-MONO);">Querying multi-node swarm network…</p>
-    </div>
-
-    <div class="controls-bar" id="controls-bar">
-        <div class="results-count" id="results-count">0 RESULTS INDEXED</div>
-        <div class="filter-tabs">
-            <button class="filter-tab active" onclick="sortResults('score')">Best Match</button>
-            <button class="filter-tab" onclick="sortResults('seeders')">Most Seeders</button>
-            <button class="filter-tab" onclick="sortResults('size')">Smallest Size</button>
-        </div>
-    </div>
-
-    <div class="results-list" id="results-list"></div>
-</main>
-
-<div class="toast" id="toast">MAGNET COPIED TO CLIPBOARD!</div>
-
-<script>
-function setTheme(el, t) {{
-    document.documentElement.setAttribute('data-theme', t);
-    document.querySelectorAll('.theme-chip').forEach(c => {{
-        c.classList.toggle('active', c === el);
-    }});
-    localStorage.setItem('finder-theme', t);
-}}
-(function() {{
-    const saved = localStorage.getItem('finder-theme');
-    if (saved) {{
-        const chip = document.querySelector('.theme-chip[data-theme="' + saved + '"]');
-        document.documentElement.setAttribute('data-theme', saved);
-        if (chip) chip.classList.add('active');
-    }}
-}})();
-
-let currentResults = [];
-
-// Focus search bar on '/' key
-document.addEventListener('keydown', (e) => {{
-    if (e.key === '/' && document.activeElement.tagName !== 'INPUT') {{
-        e.preventDefault();
-        document.getElementById('query').focus();
-    }}
-}});
-
-function setQuery(q) {{
-    document.getElementById('query').value = q;
-    doSearch();
-}}
-
-async function doSearch() {{
-    const q = document.getElementById('query').value.trim();
-    if (!q) return;
-    document.getElementById('loader').style.display = 'block';
-    document.getElementById('results-list').innerHTML = '';
-    document.getElementById('controls-bar').style.display = 'none';
-    try {{
-        const res = await fetch('/api/search?q=' + encodeURIComponent(q));
-        currentResults = await res.json();
-        renderResults(currentResults);
-    }} catch (e) {{
-        alert('Search failed: ' + e);
-    }} finally {{
-        document.getElementById('loader').style.display = 'none';
-    }}
-}}
-
-async function doBestMagnet() {{
-    const q = document.getElementById('query').value.trim();
-    if (!q) return alert('Enter a search query first!');
-    document.getElementById('loader').style.display = 'block';
-    try {{
-        const res = await fetch('/api/best?q=' + encodeURIComponent(q));
-        const data = await res.json();
-        if (data && data.magnet) {{
-            copyToClipboard(data.magnet);
-            showToast('⚡ BEST MAGNET GRABBED! (' + data.seeders + ' SEEDERS)');
-            currentResults = [data];
-            renderResults([data]);
-        }} else {{
-            alert('No torrent found for query.');
-        }}
-    }} catch (e) {{
-        alert('Fetch failed.');
-    }} finally {{
-        document.getElementById('loader').style.display = 'none';
-    }}
-}}
-
-function sortResults(type) {{
-    document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
-    event.target.classList.add('active');
-    if (type === 'seeders') {{
-        currentResults.sort((a,b) => b.seeders - a.seeders);
-    }} else if (type === 'score') {{
-        currentResults.sort((a,b) => b.score - a.score);
-    }} else if (type === 'size') {{
-        currentResults.sort((a,b) => (a.raw_bytes || 0) - (b.raw_bytes || 0));
-    }}
-    renderResults(currentResults);
-}}
-
-function renderResults(list) {{
-    const container = document.getElementById('results-list');
-    container.innerHTML = '';
-    document.getElementById('controls-bar').style.display = 'flex';
-    document.getElementById('results-count').innerText = list.length + ' RESULTS INDEXED & RANKED BY SWARM HEALTH';
-    list.forEach(item => {{
-        const card = document.createElement('div');
-        card.className = 'card';
-        card.innerHTML = `
-            <div class="card-info">
-                <div class="card-title">${{escapeHtml(item.title)}}</div>
-                <div class="card-meta">
-                    <span class="badge score-pill">HEALTH SCORE: ${{item.score}}</span>
-                    <span class="seeds">🌱 ${{item.seeders}} seeds</span>
-                    <span class="leechs">📥 ${{item.leechers}} leech</span>
-                    <span class="badge">${{item.size}}</span>
-                    <span class="badge" style="color: var(--accent-hover);">${{item.provider}}</span>
-                </div>
-            </div>
-            <div class="card-actions">
-                <button class="btn btn-copy" onclick="copyToClipboard('${{escapeHtml(item.magnet)}}')">Copy Magnet</button>
-                <a href="${{escapeHtml(item.magnet)}}" class="btn btn-launch">Launch ⚡</a>
-            </div>
-        `;
-        container.appendChild(card);
-    }});
-}}
-
-async function doBrowse() {{
-    document.getElementById('loader').style.display = 'block';
-    document.getElementById('results-list').innerHTML = '';
-    document.getElementById('controls-bar').style.display = 'none';
-    try {{
-        const res = await fetch('/api/browse');
-        const movies = await res.json();
-        renderBrowse(movies);
-    }} catch (e) {{
-        alert('Browse failed: ' + e);
-    }} finally {{
-        document.getElementById('loader').style.display = 'none';
-    }}
-}}
-
-function renderBrowse(movies) {{
-    const container = document.getElementById('browse-grid');
-    container.style.display = 'grid';
-    container.style.gridTemplateColumns = 'repeat(auto-fill, minmax(240px, 1fr))';
-    container.style.gap = '18px';
-    container.style.margin = '24px 0';
-    container.innerHTML = '';
-    movies.forEach(m => {{
-        const card = document.createElement('div');
-        card.className = 'browse-card';
-        const posterSrc = m.poster || '';
-        const posterHtml = posterSrc
-            ? '<img src="' + posterSrc + '" alt="' + m.title + '">'
-            : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:4rem;background:var(--surface2)">🎬</div>';
-        card.innerHTML = '
-            <div class="browse-poster">' + posterHtml + '</div>
-            <div class="browse-title">' + m.title + '</div>
-            <div class="browse-meta">' + m.seeders + ' seeds &bull; ' + m.size + '</div>
-            <button class="btn btn-watch" onclick="addToCinema(' + escapeHtml(m.magnet) + ')">➕ Open in Cinema</button>
-        ';
-        container.appendChild(card);
-    }};
-}}
-
-function addToCinema(magnet) {{
-    fetch('http://localhost:5555/api/torrent', {{
-        method: 'POST',
-        headers: {{ 'Content-Type': 'application/json' }},
-        body: JSON.stringify({{ magnetURI: magnet }})
-    }}).then(() => {{
-        showToast('⚡ Sent to Cinema!');
-        window.open('http://localhost:5555/', '_blank');
-    }}).catch(() => showToast('Cinema not reachable', 'error'));
-}}
-
-function copyToClipboard(text) {{
-    navigator.clipboard.writeText(text);
-    showToast('MAGNET COPIED TO CLIPBOARD!');
-}}
-
-function showToast(msg) {{
-    const t = document.getElementById('toast');
-    t.innerText = msg;
-    t.style.display = 'block';
-    setTimeout(() => {{ t.style.display = 'none'; }}, 3000);
-}}
-
-function escapeHtml(str) {{
-    return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
-}}
-</script>
-
-</body>
-</html>
-"""
+if os.path.isdir(SHARED_DIR):
+    app.mount("/shared", StaticFiles(directory=SHARED_DIR), name="shared")
 
 
 @app.get("/", response_class=HTMLResponse)
 def index():
-    from fastapi.responses import FileResponse
-    return FileResponse('finder.html')
+    return FileResponse(FINDER_HTML, headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/favicon.svg")
+@app.get("/favicon.ico")
+def favicon():
+    icon = os.path.join(SHARED_DIR, "favicon.svg")
+    if os.path.isfile(icon):
+        return FileResponse(icon, media_type="image/svg+xml")
+    return JSONResponse({"error": "No favicon"}, status_code=404)
+
+
+@app.get("/api/health")
+def api_health():
+    return {"ok": True, "service": "torrentfinder", "version": "4.2"}
+
+
+IMDB_RE = re.compile(r'^tt\d{6,10}$')
+
+
+def _clean_imdb(imdb):
+    imdb = (imdb or '').strip().lower()
+    return imdb if IMDB_RE.match(imdb) else None
 
 
 @app.get("/api/search")
-def api_search(q: str = Query("", description="Search term")):
-    return aggregate_search(q) if q else []
+def api_search(q: str = Query("", description="Search term"), imdb: str = Query("", description="Optional IMDB id (tt…) for exact matching")):
+    imdb = _clean_imdb(imdb)
+    return aggregate_search(q, imdb) if (q.strip() or imdb) else []
 
 
 @app.get("/api/best")
-def api_best(q: str = Query("", description="Search term")):
-    results = aggregate_search(q) if q else []
+def api_best(q: str = Query("", description="Search term"), imdb: str = Query("", description="Optional IMDB id (tt…)")):
+    imdb = _clean_imdb(imdb)
+    results = aggregate_search(q, imdb) if (q.strip() or imdb) else []
     return results[0] if results else {}
 
 
-@app.get("/api/browse")
-def api_browse(limit: int = Query(20, description="Number of movies")):
-    popular = [
-        "the matrix", "inception", "interstellar", "the dark knight", "pulp fiction",
-        "the godfather", "fight club", "forrest gump", "titanic", "avatar",
-        "star wars", "the lion king", "shrek", "jurassic park", "terminator 2",
-        "aliens", "die hard", "goodfellas", "the shawshank redemption", "gladiator"
-    ]
-    results = []
-    seen = set()
-    for q in popular:
-        for item in aggregate_search(q):
+POPULAR_TITLES = [
+    "the matrix", "inception", "interstellar", "the dark knight", "pulp fiction",
+    "the godfather", "fight club", "forrest gump", "titanic", "avatar",
+    "star wars", "the lion king", "shrek", "jurassic park", "terminator 2",
+    "aliens", "die hard", "goodfellas", "the shawshank redemption", "gladiator"
+]
+
+_browse_cache = {"at": 0.0, "limit": 0, "items": []}
+_browse_lock = __import__("threading").Lock()
+
+
+def _browse_pick(per_title, limit):
+    """Interleave results from each title in popularity order, de-duplicated by base title."""
+    picked, seen = [], set()
+    for items in per_title:
+        for item in items:
             base = item["title"].split(" [")[0]
             if base in seen:
                 continue
             seen.add(base)
-            results.append({
+            picked.append({
                 "title": base,
                 "full_title": item["title"],
                 "hash": item["hash"],
                 "magnet": item["magnet"],
                 "seeders": item["seeders"],
+                "leechers": item.get("leechers", 0),
+                "score": item.get("score", 0),
                 "provider": item["provider"],
                 "size": item["size"],
             })
-            if len(results) >= limit:
-                return results
-        if len(results) >= limit:
+            if len(picked) >= limit:
+                return picked
+        if len(picked) >= limit:
             break
+    return picked
+
+
+@app.get("/api/browse")
+def api_browse(limit: int = Query(20, description="Number of movies")):
+    limit = max(1, min(int(limit or 20), len(POPULAR_TITLES)))
+    now = time.time()
+    with _browse_lock:
+        if _browse_cache["items"] and _browse_cache["limit"] >= limit and now - _browse_cache["at"] < 600:
+            return _browse_cache["items"][:limit]
+
+    popular = POPULAR_TITLES[:max(limit, 12)]
+    order = {title: idx for idx, title in enumerate(popular)}
+    collected = {}
+    with ThreadPoolExecutor(max_workers=6) as executor:
+        futures = {executor.submit(aggregate_search, q): q for q in popular}
+        for future in as_completed(futures):
+            q = futures[future]
+            try:
+                collected[q] = future.result()
+            except Exception:
+                collected[q] = []
+
+    per_title = [collected.get(q, []) for q in sorted(popular, key=lambda x: order[x])]
+    results = _browse_pick(per_title, limit)
+    if results:
+        with _browse_lock:
+            _browse_cache.update({"at": now, "limit": limit, "items": results})
     return results
 
 
@@ -1141,6 +514,7 @@ def main():
     parser.add_argument("--cli", type=str, help="Search query in CLI terminal mode")
     parser.add_argument("--best", type=str, help="Output ONLY raw magnet URI to stdout")
     parser.add_argument("--port", type=int, default=8765, help="Web UI Port (Default: 8765)")
+    parser.add_argument("--no-browser", action="store_true", help="Do not open the browser on startup")
     args = parser.parse_args()
 
     # CLI Single Magnet Mode
@@ -1176,12 +550,13 @@ def main():
     url = f"http://127.0.0.1:{port}"
 
     print(f"\n==========================================================")
-    print(f" ⚡ TorrentFinder v4.0 // Universal Swarm Intelligence")
+    print(f" ⚡ TorrentFinder v4.1 // Universal Swarm Intelligence")
     print(f" 🌐 Web UI:  {url}")
     print(f" 📖 API Docs: {url}/docs")
     print(f"==========================================================\n")
 
-    webbrowser.open(url)
+    if not args.no_browser:
+        webbrowser.open(url)
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
 
 
